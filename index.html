@@ -1,0 +1,1826 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eksplorasi dan Klasifikasi Jamur Basidiomycota Kelompok Biologi Unesa</title>
+<meta name="description" content="Website interaktif eksplorasi dan klasifikasi tiga spesies jamur Basidiomycota: Fuscoporia gilva, Macrolepiota procera, dan Agrocybe retigera. Disusun oleh mahasiswa S1 Biologi Unesa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* ============ RESET & TOKENS ============ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0a06;
+  --bg-2:#1a120b;
+  --cream:#f7f1e3;
+  --cream-dark:#efe6d2;
+  --paper:#faf6ed;
+  --ink:#2b1d12;
+  --ink-soft:#5a4530;
+  --muted:#8a7459;
+  --line:#e3d6bd;
+  --brand:#7a3e22;
+  --brand-2:#a0522d;
+  --brand-3:#c97843;
+  --gold:#d4a017;
+  --leaf:#2d7a2d;
+  --rust:#8b3a1f;
+  --sky:#3b6e8f;
+  --danger:#c0392b;
+  --shadow:0 10px 30px rgba(43,29,18,.18);
+  --shadow-lg:0 24px 60px rgba(43,29,18,.28);
+  --radius:14px;
+  --radius-lg:22px;
+  --ease:cubic-bezier(.22,.61,.36,1);
+  --ease-bounce:cubic-bezier(.34,1.56,.64,1);
+}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:var(--cream);
+  color:var(--ink);
+  line-height:1.65;
+  overflow-x:hidden;
+}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,h4{font-family:'Merriweather',Georgia,serif;line-height:1.2;color:var(--ink);font-weight:700}
+::selection{background:var(--brand);color:#fff}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:4px}
+
+/* ============ PRELOADER ============ */
+#preloader{
+  position:fixed;inset:0;z-index:9999;
+  background:radial-gradient(circle at 50% 40%,#2a1c10,#0f0a06);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transition:opacity .6s var(--ease),visibility .6s var(--ease);
+}
+#preloader.hide{opacity:0;visibility:hidden}
+.spore-loader{width:60px;height:60px;position:relative}
+.spore-loader::before,.spore-loader::after{
+  content:"";position:absolute;border-radius:50%;
+}
+.spore-loader::before{
+  width:36px;height:36px;background:var(--brand-3);top:0;left:12px;
+  animation:capPulse 1.2s var(--ease) infinite;
+}
+.spore-loader::after{
+  width:10px;height:24px;background:var(--cream);bottom:0;left:25px;border-radius:6px 6px 4px 4px;
+  animation:stemPulse 1.2s var(--ease) infinite;
+}
+@keyframes capPulse{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.18)}}
+@keyframes stemPulse{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.88)}}
+#preloader p{margin-top:1.2rem;color:#c9b48c;font-size:.85rem;letter-spacing:.15em;text-transform:uppercase}
+
+/* ============ PROGRESS BAR ============ */
+#progress{
+  position:fixed;top:0;left:0;height:3px;width:0%;
+  background:linear-gradient(90deg,var(--gold),var(--brand-3),var(--leaf));
+  z-index:1000;transition:width .1s linear;
+}
+
+/* ============ TOPBAR ============ */
+.topbar{
+  position:fixed;top:0;left:0;right:0;z-index:900;
+  background:rgba(247,241,227,.78);
+  backdrop-filter:blur(14px) saturate(140%);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);
+  border-bottom:1px solid transparent;
+  transition:all .35s var(--ease);
+}
+.topbar.scrolled{
+  background:rgba(247,241,227,.94);
+  border-bottom:1px solid var(--line);
+  box-shadow:0 6px 20px rgba(43,29,18,.08);
+}
+.topbar-inner{
+  max-width:1280px;margin:0 auto;padding:.7rem 1.2rem;
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:800;color:var(--ink)}
+.brand-icon{
+  font-size:1.5rem;display:inline-block;
+  animation:floatY 4s ease-in-out infinite;
+}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.brand-text{font-family:'Merriweather',serif;font-size:1.05rem;line-height:1}
+.brand-text small{display:block;font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-family:'Inter',sans-serif;font-weight:600;margin-top:3px}
+.nav-links{display:flex;gap:.3rem;align-items:center}
+.nav-links a{
+  padding:.5rem .85rem;border-radius:8px;font-size:.86rem;font-weight:600;color:var(--ink-soft);
+  transition:all .25s var(--ease);position:relative;
+}
+.nav-links a::after{
+  content:"";position:absolute;left:50%;bottom:.25rem;width:0;height:2px;background:var(--brand);
+  transition:width .3s var(--ease),left .3s var(--ease);
+}
+.nav-links a:hover,.nav-links a.active{color:var(--brand)}
+.nav-links a:hover::after,.nav-links a.active::after{width:60%;left:20%}
+.nav-toggle{display:none;background:none;border:0;font-size:1.5rem;color:var(--ink);cursor:pointer}
+
+/* ============ HERO ============ */
+.hero{
+  position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;
+  text-align:center;color:#fff;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 20% 30%,rgba(122,62,34,.55),transparent 60%),
+    radial-gradient(ellipse at 80% 70%,rgba(45,122,45,.35),transparent 55%),
+    linear-gradient(160deg,#1a120b 0%,#0f0a06 60%,#241710 100%);
+}
+#spores{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.hero-inner{position:relative;z-index:2;padding:6rem 1.2rem 2rem;max-width:880px}
+.pill{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.4rem .9rem;border-radius:999px;
+  background:rgba(212,160,23,.18);border:1px solid rgba(212,160,23,.45);
+  color:var(--gold);font-size:.72rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  animation:fadeUp .8s var(--ease) .2s both;
+}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.hero h1{
+  color:#fff;font-size:clamp(2.2rem,7vw,4.6rem);font-weight:900;line-height:1.05;margin:1.2rem 0 1rem;
+  text-shadow:0 4px 30px rgba(0,0,0,.5);
+  animation:fadeUp 1s var(--ease) .35s both;
+}
+.hero h1 .accent{
+  background:linear-gradient(120deg,var(--gold),var(--brand-3));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero .subtitle{
+  font-size:clamp(.95rem,2vw,1.15rem);color:rgba(255,255,255,.85);max-width:640px;margin:0 auto 1.8rem;
+  animation:fadeUp 1s var(--ease) .5s both;
+}
+.hero-cta{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap;animation:fadeUp 1s var(--ease) .65s both}
+.btn{
+  display:inline-flex;align-items:center;gap:.5rem;
+  padding:.8rem 1.6rem;border-radius:999px;font-weight:700;font-size:.92rem;
+  cursor:pointer;border:2px solid transparent;transition:all .3s var(--ease);
+  font-family:'Inter',sans-serif;
+}
+.btn-primary{background:linear-gradient(120deg,var(--brand-3),var(--brand));color:#fff;box-shadow:0 8px 24px rgba(122,62,34,.4)}
+.btn-primary:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(122,62,34,.55)}
+.btn-outline{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
+.btn-outline:hover{background:rgba(255,255,255,.12);border-color:#fff;transform:translateY(-3px)}
+.scroll-hint{
+  position:absolute;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:2;
+  color:rgba(255,255,255,.7);font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;
+  display:flex;flex-direction:column;align-items:center;gap:.5rem;
+  animation:fadeUp 1s var(--ease) 1s both;
+}
+.scroll-hint .mouse{width:24px;height:38px;border:2px solid rgba(255,255,255,.5);border-radius:12px;position:relative}
+.scroll-hint .mouse::before{content:"";position:absolute;top:6px;left:50%;transform:translateX(-50%);width:4px;height:8px;border-radius:2px;background:#fff;animation:scrollWheel 1.6s ease-in-out infinite}
+@keyframes scrollWheel{0%{opacity:0;transform:translate(-50%,0)}40%{opacity:1}80%{opacity:0;transform:translate(-50%,14px)}100%{opacity:0}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+
+/* ============ SECTIONS / CONTAINER ============ */
+section{padding:4.5rem 0}
+.container{max-width:1180px;margin:0 auto;padding:0 1.2rem;width:100%}
+/* Jeda lebih lega antara hero/beranda dan bagian "Tentang Proyek" */
+#tentang{padding-top:8rem;margin-top:2rem}
+.section-title{font-size:clamp(1.6rem,3.5vw,2.3rem);display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem}
+.section-num{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:2.4rem;height:2.4rem;border-radius:50%;
+  background:linear-gradient(135deg,var(--brand-3),var(--brand));color:#fff;
+  font-size:1rem;font-weight:800;font-family:'Inter',sans-serif;flex-shrink:0;
+  box-shadow:0 6px 16px rgba(122,62,34,.35);
+}
+.section-sub{color:var(--muted);font-size:.95rem;margin-bottom:1.8rem;max-width:760px}
+.lead{font-size:1.08rem;color:var(--ink-soft);line-height:1.7;margin-bottom:1rem}
+.note{background:rgba(212,160,23,.1);border-left:3px solid var(--gold);padding:.6rem .9rem;border-radius:8px;font-size:.85rem}
+
+/* reveal on scroll */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+.reveal.d1{transition-delay:.1s}
+.reveal.d2{transition-delay:.2s}
+.reveal.d3{transition-delay:.3s}
+.reveal.d4{transition-delay:.4s}
+
+/* ============ ABOUT / STATS ============ */
+.intro-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:2.2rem;align-items:center}
+.intro-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:.9rem}
+.stat-card{
+  background:linear-gradient(160deg,#fff,var(--cream-dark));
+  border:1px solid var(--line);border-radius:var(--radius);
+  padding:1.3rem 1rem;text-align:center;box-shadow:var(--shadow);
+  transition:transform .3s var(--ease),box-shadow .3s var(--ease);
+}
+.stat-card:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg)}
+.stat-card .num{font-family:'Merriweather',serif;font-size:2.2rem;font-weight:900;color:var(--brand);line-height:1}
+.stat-card .lbl{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:.3rem}
+
+/* ============ SPECIES TABS ============ */
+.species-section{background:linear-gradient(180deg,var(--cream) 0%,var(--cream-dark) 100%);padding-top:4rem}
+.species-tabs{
+  display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;
+  margin-bottom:2.2rem;background:#fff;padding:.5rem;border-radius:999px;
+  box-shadow:var(--shadow);max-width:760px;margin-left:auto;margin-right:auto;
+  position:relative;
+}
+.species-tab{
+  flex:1;min-width:180px;padding:.8rem 1rem;border:0;background:transparent;
+  border-radius:999px;font-weight:700;font-size:.86rem;color:var(--ink-soft);
+  cursor:pointer;transition:all .35s var(--ease);font-family:'Inter',sans-serif;
+  display:flex;flex-direction:column;align-items:center;gap:.15rem;
+}
+.species-tab .tab-emoji{font-size:1.3rem;transition:transform .4s var(--ease-bounce)}
+.species-tab .tab-name{font-size:.72rem;color:var(--muted);font-style:italic;font-weight:500}
+.species-tab.active{
+  background:linear-gradient(135deg,var(--brand-3),var(--brand));color:#fff;
+  box-shadow:0 8px 20px rgba(122,62,34,.4);
+}
+.species-tab.active .tab-name{color:rgba(255,255,255,.85)}
+.species-tab.active .tab-emoji{transform:scale(1.15) rotate(-6deg)}
+.species-tab:hover:not(.active){background:rgba(122,62,34,.08)}
+
+.species-panel{display:none;animation:panelIn .55s var(--ease)}
+.species-panel.active{display:block}
+@keyframes panelIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+
+/* species header band */
+.sp-header{
+  position:relative;border-radius:var(--radius-lg);overflow:hidden;margin-bottom:2rem;
+  background:linear-gradient(135deg,#1a120b,#3a2410);color:#fff;padding:2.4rem 1.6rem;
+  box-shadow:var(--shadow-lg);
+}
+.sp-header::before{
+  content:"";position:absolute;inset:0;opacity:.25;
+  background-size:cover;background-position:center;
+}
+.sp-header.fg::before{background-image:url(assets/fg_dokumentasi.jpg)}
+.sp-header.mp::before{background-image:url(assets/mp_dokumentasi.jpg)}
+.sp-header.ar::before{background-image:url(assets/ar_dokumentasi.jpg)}
+.sp-header-inner{position:relative;z-index:2;max-width:780px}
+.sp-header .breadcrumb{font-size:.78rem;color:rgba(255,255,255,.7);margin-bottom:.6rem}
+.sp-header .breadcrumb a{color:var(--gold)}
+.sp-header h2{color:#fff;font-size:clamp(1.8rem,4.5vw,2.8rem);font-style:italic;margin-bottom:.3rem}
+.sp-header .common{color:var(--gold);font-weight:600;font-size:1rem;margin-bottom:.4rem}
+.sp-header .auth{color:rgba(255,255,255,.75);font-size:.85rem;font-style:italic}
+.sp-header .lead{color:rgba(255,255,255,.9);margin-top:1rem;font-size:1rem}
+
+/* ============ GALLERY ============ */
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem}
+.gallery-card{
+  background:#fff;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);
+  box-shadow:var(--shadow);transition:transform .35s var(--ease),box-shadow .35s var(--ease);
+}
+.gallery-card:hover{transform:translateY(-6px);box-shadow:var(--shadow-lg)}
+.gallery-img-wrap{height:200px;overflow:hidden;background:var(--cream-dark)}
+.gallery-img-wrap img{width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease)}
+.gallery-card:hover .gallery-img-wrap img{transform:scale(1.08)}
+.gallery-body{padding:1rem 1.1rem 1.2rem}
+.badge{display:inline-block;padding:.2rem .55rem;border-radius:999px;font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.5rem}
+.badge.doc{background:rgba(45,122,45,.15);color:var(--leaf)}
+.badge.ref{background:rgba(59,110,143,.15);color:var(--sky)}
+.badge.herb{background:rgba(122,62,34,.15);color:var(--brand)}
+.gallery-body h3{font-size:1.05rem;margin-bottom:.4rem}
+.gallery-body p{font-size:.83rem;color:var(--ink-soft)}
+
+/* ============ MAP ============ */
+.map-wrap{display:grid;grid-template-columns:1.3fr 1fr;gap:1.2rem;align-items:stretch}
+.map-box{
+  border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);
+  box-shadow:var(--shadow);height:380px;background:#dde;
+}
+.map-box .leaflet-container{height:100%;width:100%;background:#eef3e8;font-family:inherit}
+.map-info{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem 1.3rem;box-shadow:var(--shadow)}
+.map-info h3{font-size:1.1rem;margin-bottom:.6rem}
+.native-badge{display:inline-block;padding:.3rem .7rem;border-radius:8px;font-size:.74rem;font-weight:700;margin-bottom:.8rem;letter-spacing:.04em}
+.native-yes{background:rgba(45,122,45,.15);color:var(--leaf);border:1px solid rgba(45,122,45,.4)}
+.native-no{background:rgba(192,57,43,.12);color:var(--danger);border:1px solid rgba(192,57,43,.35)}
+.native-maybe{background:rgba(212,160,23,.15);color:#9a7300;border:1px solid rgba(212,160,23,.45)}
+.map-info dl{font-size:.85rem}
+.map-info dt{font-weight:700;color:var(--ink);margin-top:.5rem}
+.map-info dd{color:var(--ink-soft);margin-bottom:.2rem}
+.inline-link{color:var(--brand);text-decoration:underline;font-weight:600}
+.note-box,.warning-box,.danger-box{padding:.85rem 1rem;border-radius:10px;font-size:.85rem;margin-top:.9rem;line-height:1.6}
+.note-box{background:rgba(212,160,23,.1);border-left:3px solid var(--gold)}
+.warning-box{background:rgba(212,160,23,.18);border-left:3px solid #b8860b}
+.danger-box{background:rgba(192,57,43,.1);border-left:3px solid var(--danger)}
+.note-box strong,.warning-box strong,.danger-box strong{color:var(--ink)}
+
+/* ============ CHAR GRID ============ */
+.char-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.char-card{
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  padding:1.1rem 1.15rem;box-shadow:0 4px 14px rgba(43,29,18,.06);
+  transition:transform .3s var(--ease),box-shadow .3s var(--ease);
+  position:relative;overflow:hidden;
+}
+.char-card::before{
+  content:"";position:absolute;top:0;left:0;width:4px;height:100%;
+  background:linear-gradient(180deg,var(--brand-3),var(--brand));transform:scaleY(0);transform-origin:top;
+  transition:transform .35s var(--ease);
+}
+.char-card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.char-card:hover::before{transform:scaleY(1)}
+.char-card h4{font-size:.95rem;margin-bottom:.4rem;color:var(--brand)}
+.char-card p{font-size:.83rem;color:var(--ink-soft)}
+.char-card .unit{display:inline-block;margin-top:.4rem;padding:.15rem .5rem;border-radius:6px;background:var(--cream-dark);font-size:.74rem;font-weight:700;color:var(--brand);font-family:'Merriweather',serif}
+
+/* ============ STRUCTURE ============ */
+.struct-wrap{display:grid;grid-template-columns:1.4fr 1fr;gap:1.5rem;align-items:start}
+.struct-svg-box{background:linear-gradient(160deg,#fff,var(--cream-dark));border:1px solid var(--line);border-radius:var(--radius);padding:1rem;box-shadow:var(--shadow)}
+.struct-svg{width:100%;height:auto;display:block;max-height:460px}
+.struct-part{cursor:pointer;transition:opacity .25s var(--ease),filter .25s var(--ease)}
+.struct-part:hover{filter:brightness(1.15) drop-shadow(0 0 6px rgba(212,160,23,.6))}
+.struct-part.active{filter:brightness(1.2) drop-shadow(0 0 8px rgba(212,160,23,.85))}
+.struct-part:not(.active){opacity:.55}
+.struct-label{font-size:10px;font-weight:600;font-family:'Inter',sans-serif;pointer-events:none}
+.struct-list{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.9rem}
+.struct-list button{
+  padding:.4rem .75rem;border:1px solid var(--line);background:#fff;border-radius:999px;
+  font-size:.76rem;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  transition:all .25s var(--ease);font-family:'Inter',sans-serif;
+}
+.struct-list button:hover{border-color:var(--brand-3);color:var(--brand)}
+.struct-list button.active{background:linear-gradient(135deg,var(--brand-3),var(--brand));color:#fff;border-color:transparent}
+.struct-info{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.3rem;box-shadow:var(--shadow);position:sticky;top:90px}
+.struct-info h3{font-size:1.1rem;margin-bottom:.4rem}
+.struct-info .hint{font-size:.8rem;color:var(--muted);margin-bottom:.8rem}
+.struct-detail{
+  background:linear-gradient(160deg,var(--cream-dark),#fff);border-radius:10px;padding:1rem 1.1rem;
+  border-left:4px solid var(--gold);
+}
+.struct-detail .part-name{font-family:'Merriweather',serif;font-size:1.05rem;font-weight:700;color:var(--brand);margin-bottom:.4rem}
+.struct-detail .part-func{font-size:.88rem;color:var(--ink-soft);line-height:1.6}
+
+/* ============ CLASSIFICATION & IUCN ============ */
+.class-wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:1.2rem}
+.class-table{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.class-table table{width:100%;border-collapse:collapse}
+.class-table th,.class-table td{padding:.7rem .9rem;text-align:left;border-bottom:1px solid var(--line);font-size:.88rem}
+.class-table th{background:linear-gradient(135deg,var(--brand),var(--rust));color:#fff;font-family:'Merriweather',serif}
+.class-table tr:last-child td{border-bottom:0}
+.class-table td.rank{font-weight:700;color:var(--muted);width:42%;text-transform:uppercase;font-size:.78rem;letter-spacing:.05em}
+.class-table td.name{color:var(--ink)}
+/* Hanya Genus & Spesies yang dicetak miring (kaidah kode tata nama biologi);
+   Kingdom sampai Famili tetap tegak. */
+.class-table td.name em,.class-table td.name i{font-style:italic}
+.class-table tr:hover{background:var(--cream-dark)}
+.class-table tr:last-child td.name{font-weight:700;color:var(--brand);font-size:.95rem}
+.class-table tr:last-child td.name em{font-style:italic}
+.iucn-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem;box-shadow:var(--shadow)}
+.iucn-card h3{font-size:1.1rem;margin-bottom:.5rem}
+.iucn-status{display:inline-block;padding:.45rem .9rem;border-radius:8px;font-weight:800;font-size:.85rem;margin-bottom:.7rem;letter-spacing:.05em}
+.iucn-NE{background:#808080;color:#fff}
+.iucn-Proposed{background:#d4a017;color:#2b1d12}
+.iucn-card p{font-size:.85rem;color:var(--ink-soft);margin-bottom:.6rem}
+.iucn-card .source{font-size:.74rem;color:var(--muted);font-style:italic;padding-top:.5rem;border-top:1px dashed var(--line);margin-top:.6rem}
+
+/* ============ BENEFIT GRID ============ */
+.benefit-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.benefit-card{
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  padding:1.2rem 1.15rem;box-shadow:0 4px 14px rgba(43,29,18,.06);
+  transition:transform .35s var(--ease),box-shadow .35s var(--ease);
+}
+.benefit-card:hover{transform:translateY(-6px);box-shadow:var(--shadow-lg)}
+.benefit-card .icon{font-size:1.6rem;margin-bottom:.4rem;display:inline-block;transition:transform .4s var(--ease-bounce)}
+.benefit-card:hover .icon{transform:scale(1.2) rotate(-8deg)}
+.benefit-card h4{font-size:.95rem;margin-bottom:.4rem;color:var(--brand)}
+.benefit-card p{font-size:.83rem;color:var(--ink-soft)}
+
+/* ============ GROUP IDENTITY ============ */
+.group-section{background:linear-gradient(180deg,var(--cream-dark),var(--cream))}
+.members-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:.9rem}
+.member-card{
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  padding:1.3rem .8rem;text-align:center;box-shadow:var(--shadow);
+  transition:transform .35s var(--ease),box-shadow .35s var(--ease);
+  position:relative;overflow:hidden;
+}
+.member-card::after{
+  content:"";position:absolute;bottom:0;left:0;width:100%;height:3px;
+  background:linear-gradient(90deg,var(--gold),var(--brand-3));transform:scaleX(0);transform-origin:left;
+  transition:transform .4s var(--ease);
+}
+.member-card:hover{transform:translateY(-6px) scale(1.02);box-shadow:var(--shadow-lg)}
+.member-card:hover::after{transform:scaleX(1)}
+.member-avatar{
+  width:54px;height:54px;border-radius:50%;margin:0 auto .6rem;
+  background:linear-gradient(135deg,var(--brand-3),var(--brand));color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Merriweather',serif;font-size:1.4rem;font-weight:700;
+  box-shadow:0 6px 14px rgba(122,62,34,.35);
+}
+.member-info .name{font-size:.85rem;font-weight:700;color:var(--ink);line-height:1.25}
+.member-info .nim{font-size:.72rem;color:var(--muted);margin-top:.2rem;font-family:'Merriweather',serif}
+
+/* ============ DAFTAR PUSTAKA / REFERENCES (APA 7) ============ */
+.refs-section{background:linear-gradient(180deg,var(--cream-dark),var(--paper));position:relative}
+.refs-section::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:6px;
+  background:linear-gradient(90deg,var(--brand),var(--gold),var(--leaf));
+}
+.refs-intro{
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  padding:1rem 1.2rem;margin-bottom:1.6rem;font-size:.9rem;color:var(--ink-soft);
+  box-shadow:0 4px 14px rgba(43,29,18,.06);
+}
+.refs-intro strong{color:var(--brand)}
+.refs-list{
+  list-style:none;counter-reset:ref;display:grid;gap:.9rem;
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius-lg);
+  padding:1.5rem 1.6rem;box-shadow:var(--shadow);
+}
+.refs-list li{
+  counter-increment:ref;position:relative;padding-left:2.6rem;padding-top:.6rem;
+  padding-bottom:.6rem;border-bottom:1px dashed var(--line);font-size:.9rem;
+  line-height:1.7;color:var(--ink);font-family:'Merriweather',Georgia,serif;
+  text-indent:0;
+}
+.refs-list li:last-child{border-bottom:0}
+/* APA hanging indent */
+.refs-list li .entry{display:block;padding-left:1.4rem;text-indent:-1.4rem}
+.refs-list li::before{
+  content:"[" counter(ref) "]";position:absolute;left:0;top:.6rem;
+  font-family:'Inter',sans-serif;font-weight:700;font-size:.8rem;
+  color:var(--brand);background:rgba(122,62,34,.08);border-radius:6px;
+  padding:.1rem .4rem;
+}
+.refs-list li em,.refs-list li i{font-style:italic}
+.refs-list li a{color:var(--sky);text-decoration:none;word-break:break-all;font-family:'Inter',sans-serif;font-size:.82rem}
+.refs-list li a:hover{text-decoration:underline;color:var(--brand)}
+.refs-cite{
+  display:inline-block;background:rgba(212,160,23,.14);color:var(--brand);
+  font-family:'Inter',sans-serif;font-size:.74rem;font-weight:600;
+  padding:.1rem .45rem;border-radius:6px;margin:0 .1rem;
+}
+.refs-legend{
+  display:flex;flex-wrap:wrap;gap:1rem;margin-top:1.2rem;
+  font-size:.78rem;color:var(--muted);font-family:'Inter',sans-serif;
+}
+.refs-legend span{display:inline-flex;align-items:center;gap:.35rem}
+.refs-legend span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--brand-3)}
+
+/* ============ CONTACT ============ */
+.contact-section{background:linear-gradient(160deg,#1a120b,#2b1d12);color:#fff;position:relative;overflow:hidden}
+.contact-section::before{
+  content:"";position:absolute;inset:0;opacity:.08;
+  background:radial-gradient(circle at 80% 20%,var(--gold),transparent 50%);
+}
+.contact-section .section-title{color:#fff}
+.contact-section .section-sub{color:rgba(255,255,255,.7)}
+.contact-section .section-num{background:linear-gradient(135deg,var(--gold),var(--brand-3))}
+.contact-wrap{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;position:relative;z-index:2}
+.contact-info,.contact-form{
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+  border-radius:var(--radius-lg);padding:1.6rem 1.5rem;backdrop-filter:blur(8px);
+}
+.contact-info h3,.contact-form h3{color:#fff;font-size:1.2rem;margin-bottom:.8rem}
+.contact-info .field{display:flex;flex-direction:column;padding:.5rem 0;border-bottom:1px dashed rgba(255,255,255,.15)}
+.contact-info .field .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);font-weight:700}
+.contact-info .field span:last-child{font-size:.9rem;color:rgba(255,255,255,.9);margin-top:.15rem}
+.contact-info p{font-size:.86rem;color:rgba(255,255,255,.75);margin-top:1rem}
+.contact-form label{display:block;font-size:.78rem;color:var(--gold);font-weight:600;margin:.7rem 0 .25rem;text-transform:uppercase;letter-spacing:.06em}
+.contact-form input,.contact-form textarea{
+  width:100%;padding:.7rem .9rem;border-radius:8px;border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.08);color:#fff;font-family:'Inter',sans-serif;font-size:.9rem;
+  transition:border-color .25s var(--ease),background .25s var(--ease);
+}
+.contact-form input::placeholder,.contact-form textarea::placeholder{color:rgba(255,255,255,.4)}
+.contact-form input:focus,.contact-form textarea:focus{outline:none;border-color:var(--gold);background:rgba(255,255,255,.12)}
+.contact-form textarea{resize:vertical;min-height:90px}
+.contact-form .btn-primary{width:100%;margin-top:1rem;justify-content:center}
+.contact-info .members-grid{grid-template-columns:repeat(5,1fr);margin-top:.6rem}
+.contact-info .member-card{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15);padding:.8rem .4rem}
+.contact-info .member-card .name{font-size:.78rem;color:#fff}
+.contact-info .member-card .nim{font-size:.68rem;color:rgba(255,255,255,.6)}
+.contact-info .member-card .member-avatar{width:42px;height:42px;font-size:1.1rem}
+
+/* ============ FOOTER ============ */
+.footer{background:#0f0a06;color:rgba(255,255,255,.7);padding:3rem 0 1.5rem}
+.footer-inner{display:grid;grid-template-columns:repeat(4,1fr);gap:2rem;max-width:1180px;margin:0 auto;padding:0 1.2rem}
+.footer h4{color:#fff;font-size:.95rem;margin-bottom:.7rem;font-family:'Inter',sans-serif;font-weight:700;letter-spacing:.04em}
+.footer p,.footer li{font-size:.82rem;line-height:1.7}
+.footer ul{list-style:none}
+.footer a{color:rgba(255,255,255,.65);transition:color .25s var(--ease)}
+.footer a:hover{color:var(--gold)}
+.footer-bottom{
+  max-width:1180px;margin:2rem auto 0;padding:1.2rem 1.2rem 0;border-top:1px solid rgba(255,255,255,.12);
+  font-size:.74rem;color:rgba(255,255,255,.45);text-align:center;
+}
+
+/* floating contact button */
+.float-contact{
+  position:fixed;bottom:1.5rem;right:1.5rem;z-index:800;
+  width:54px;height:54px;border-radius:50%;
+  background:linear-gradient(135deg,var(--brand-3),var(--brand));color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:1.4rem;
+  box-shadow:0 8px 24px rgba(122,62,34,.5);cursor:pointer;border:0;
+  transition:transform .3s var(--ease-bounce),box-shadow .3s var(--ease);
+  animation:floatY 3s ease-in-out infinite;
+}
+.float-contact:hover{transform:scale(1.12);box-shadow:0 12px 30px rgba(122,62,34,.65)}
+.float-contact::after{
+  content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--brand-3);
+  animation:ripple 2s ease-out infinite;
+}
+@keyframes ripple{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.7);opacity:0}}
+
+/* ============ RESPONSIVE ============ */
+@media(max-width:980px){
+  .intro-grid{grid-template-columns:1fr}
+  .gallery,.char-grid,.benefit-grid,.map-wrap,.struct-wrap,.class-wrap,.contact-wrap,.footer-inner{grid-template-columns:1fr;grid-auto-flow:row}
+  .gallery{grid-template-columns:1fr 1fr}
+  .char-grid,.benefit-grid{grid-template-columns:1fr 1fr}
+  .map-box{height:320px}
+  .struct-info{position:static}
+  .members-grid{grid-template-columns:repeat(3,1fr)}
+  .footer-inner{grid-template-columns:1fr 1fr}
+  .contact-info .members-grid{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:760px){
+  .nav-toggle{display:block}
+  .nav-links{
+    position:fixed;top:60px;right:0;left:0;
+    flex-direction:column;background:rgba(247,241,227,.98);backdrop-filter:blur(14px);
+    padding:1rem;gap:.2rem;border-bottom:1px solid var(--line);
+    transform:translateY(-120%);transition:transform .4s var(--ease);align-items:stretch;
+  }
+  .nav-links.open{transform:translateY(0)}
+  .nav-links a{padding:.8rem 1rem;border-radius:8px}
+  .nav-links a::after{display:none}
+  .nav-links a:hover{background:rgba(122,62,34,.08)}
+  .gallery,.char-grid,.benefit-grid{grid-template-columns:1fr}
+  .members-grid{grid-template-columns:1fr 1fr}
+  .footer-inner{grid-template-columns:1fr}
+  .contact-info .members-grid{grid-template-columns:1fr 1fr}
+  section{padding:3rem 0}
+  .sp-header{padding:1.8rem 1.1rem}
+  .map-box{height:280px}
+  .species-tab{min-width:0;padding:.6rem .5rem}
+  .species-tab .tab-emoji{font-size:1.1rem}
+  .species-tab .tab-name{font-size:.62rem}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  .reveal{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ PRELOADER ============ -->
+<div id="preloader">
+  <div class="spore-loader"></div>
+  <p>Memuat Basidiomycota…</p>
+</div>
+
+<!-- ============ PROGRESS BAR ============ -->
+<div id="progress"></div>
+
+<!-- ============ TOPBAR ============ -->
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#beranda" aria-label="Beranda">
+      <span class="brand-icon">🍄</span>
+      <span class="brand-text">Basidiomycota<small>Eksplorasi &amp; Klasifikasi Jamur</small></span>
+    </a>
+    <nav class="nav-links" id="navlinks" aria-label="Navigasi utama">
+      <a href="#beranda" class="active">Beranda</a>
+      <a href="#spesies">Spesies</a>
+      <a href="#kelompok">Kelompok</a>
+      <a href="#pustaka">Daftar Pustaka</a>
+      <a href="#kontak">Kontak</a>
+    </nav>
+    <button class="nav-toggle" id="navtoggle" aria-label="Buka menu" aria-expanded="false">☰</button>
+  </div>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="beranda">
+  <canvas id="spores" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <span class="pill">Proyek Mata Kuliah Mikologi · S1 Biologi Unesa</span>
+    <h1>Eksplorasi &amp; Klasifikasi<br><span class="accent">Jamur Basidiomycota</span></h1>
+    <p class="subtitle">Identifikasi, distribusi, ciri makroskopis, struktur anatomi interaktif, klasifikasi taksonomi lengkap, status konservasi IUCN, serta manfaat ekologis tiga spesies jamur Basidiomycota.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#spesies">Jelajahi Spesies 🍄</a>
+      <a class="btn btn-outline" href="#kelompok">Tentang Kelompok</a>
+    </div>
+  </div>
+  <div class="scroll-hint" aria-hidden="true">
+    <span>Gulir ke bawah</span>
+    <span class="mouse"></span>
+  </div>
+</section>
+
+<!-- ============ ABOUT / STATS ============ -->
+<section class="container" id="tentang">
+  <div class="intro-grid">
+    <div class="reveal">
+      <h2 class="section-title"><span class="section-num">i</span> Tentang Proyek</h2>
+      <p class="lead">Basidiomycota adalah salah satu divisum jamur terbesar dengan lebih dari 30.000 spesies yang telah dideskripsikan, mencakup jamur kuping, jamur kayu, dan jamur payung.</p>
+      <p>Laman ini mendokumentasikan eksplorasi tiga spesies jamur Basidiomycota yang mewakili keragaman morfologi divisum ini: <em>Fuscoporia gilva</em> (jamur bracket/kayu), <em>Macrolepiota procera</em> (jamur payung besar), dan <em>Agrocybe retigera</em> (jamur rumput berkap kecil).</p>
+      <p>Setiap spesies memuat enam komponen utama: gambar perbandingan tiga jenis (dokumentasi, referensi, herbarium basah), asal-usul penemuan via Index Fungorum dengan peta persebaran OpenStreetMap, ciri makroskopis detail, diagram struktur anatomi interaktif, klasifikasi taksonomi penuh dari Kingdom hingga Spesies beserta status IUCN Red List, serta fungsi dan manfaat ekologis.</p>
+    </div>
+    <div class="intro-stats">
+      <div class="stat-card reveal d1"><div class="num" data-count="3">0</div><div class="lbl">Spesies dikaji</div></div>
+      <div class="stat-card reveal d2"><div class="num" data-count="6">0</div><div class="lbl">Bagian per spesies</div></div>
+      <div class="stat-card reveal d3"><div class="num" data-count="9">0</div><div class="lbl">Gambar perbandingan</div></div>
+      <div class="stat-card reveal d4"><div class="num" data-count="5">0</div><div class="lbl">Anggota kelompok</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SPECIES SECTION ============ -->
+<section class="species-section" id="spesies">
+  <div class="container">
+    <h2 class="section-title reveal"><span class="section-num">!</span> Tiga Spesies yang Dikaji</h2>
+    <p class="section-sub reveal d1">Pilih spesies untuk membuka enam komponen lengkap: gambar, peta persebaran, ciri makroskopis, struktur interaktif, klasifikasi &amp; IUCN, serta manfaat.</p>
+
+    <div class="species-tabs reveal d2" role="tablist" aria-label="Pilih spesies">
+      <button class="species-tab active" role="tab" data-species="fg" aria-selected="true">
+        <span class="tab-emoji">🪵</span>
+        <span class="tab-main">Fuscoporia gilva</span>
+        <span class="tab-name">Bracket / kayu</span>
+      </button>
+      <button class="species-tab" role="tab" data-species="mp" aria-selected="false">
+        <span class="tab-emoji">☂️</span>
+        <span class="tab-main">Macrolepiota procera</span>
+        <span class="tab-name">Parasol / payung</span>
+      </button>
+      <button class="species-tab" role="tab" data-species="ar" aria-selected="false">
+        <span class="tab-emoji">🌱</span>
+        <span class="tab-main">Agrocybe retigera</span>
+        <span class="tab-name">Rumput / kecil</span>
+      </button>
+    </div>
+
+    <!-- ====== PANEL: FUSCOPORIA GILVA ====== -->
+    <div class="species-panel active" id="panel-fg" role="tabpanel">
+      <div class="sp-header fg reveal">
+        <div class="sp-header-inner">
+          <div class="breadcrumb"><a href="#beranda">Beranda</a> › Spesies › <strong>Fuscoporia gilva</strong></div>
+          <h2>Fuscoporia gilva</h2>
+          <div class="common">Oak Conk · Mulberry Sanghuang · Sanghuang</div>
+          <div class="auth">(Schwein.) T. Wagner &amp; M. Fisch. (2002) basionym <em>Boletus gilvus</em> Schwein. (1822)</div>
+          <p class="lead">Jamur bracket berkayu perennial dari famili Hymenochaetaceae yang tumbuh menempel pada kayu keras. Dikenal sebagai saprob penyebab white-rot sekaligus parasit heartwood pada pohon hidup, dan termasuk kelompok jamur medicinal "Sanghuang" dalam Pengobatan Tradisional Tiongkok.</p>
+        </div>
+      </div>
+
+      <!-- 1. GAMBAR -->
+      <div class="reveal">
+        <h3 class="section-title"><span class="section-num">1</span> Gambar Perbandingan</h3>
+        <p class="section-sub">Tiga jenis dokumentasi visual: foto lapangan, foto referensi mikologi, dan rekonstruksi spesimen herbarium basah.</p>
+        <div class="gallery">
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/854c4d8b7a0e83a5b0ece2939843f600/b1a6ab72886e4333-06/s2048x3072/6da5280938076f62211be1958f69aa3c49cc5480.jpg" alt="Fuscoporia gilva dokumentasi di lapangan" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge doc">Dokumentasi</span><h3>Foto Lapangan</h3><p>Basidiokarp bracket menempel pada kayu keras di lapangan, memperlihatkan zona konsentris coklat kemerahan dan margin kuning mustard. Sumber: GBIF / Maryland Biodiversity Project.</p></div>
+          </article>
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/a010ce6dc934f18a31ad6d90416ad2e0/b1a6ab72886e4333-09/s1280x1920/d04d10efda46763245e40d69e40ab417fb768e10.jpg" alt="Fuscoporia gilva permukaan pori referensi" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge ref">Referensi</span><h3>Foto Referensi Mikologi</h3><p>Detail permukaan bawah (hymenophore) berpori halus 5–8 pori per mm berwarna coklat berkarat hingga coklat chestnut. Sumber: Maryland Biodiversity Project.</p></div>
+          </article>
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/29031ab4e9472684cc545010c330dfa6/b1a6ab72886e4333-7f/s2048x3072/b6922602ff3e6ae8abc731a255f4b43f5cf913b9.jpg" alt="Rekonstruksi spesimen herbarium basah Fuscoporia gilva" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge herb">Herbarium Basah</span><h3>Spesimen Awetan Cairan</h3><p>Rekonstruksi basidiokarp keras yang diawetkan dalam etanol/pengawet di toples kaca dengan label katalog museum metode herbarium basah standar untuk jamur berkayu.</p></div>
+          </article>
+        </div>
+      </div>
+
+      <!-- 2. ASAL & PETA -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">2</span> Asal Penemuan &amp; Persebaran</h3>
+        <p class="section-sub">Referensi nomenklatur: Index Fungorum RecordID 384767. Peta persebaran menggunakan OpenStreetMap.</p>
+        <div class="map-wrap">
+          <div class="map-box" id="map-fg" role="img" aria-label="Peta persebaran Fuscoporia gilva"></div>
+          <div class="map-info">
+            <h3>Index Fungorum &amp; Status Indonesia</h3>
+            <span class="native-badge native-yes">✓ NATIVE / ASLI INDONESIA</span>
+            <dl>
+              <dt>Nama diterima</dt><dd><em>Fuscoporia gilva</em> (Schwein.) T. Wagner &amp; M. Fisch.</dd>
+              <dt>Basionym</dt><dd><em>Boletus gilvus</em> Schwein. (1822)</dd>
+              <dt>Pendeskripsi</dt><dd>Lewis David de Schweinitz, 1822; recombined oleh T. Wagner &amp; M. Fisch. (2002, Mycologia 94(6): 1013)</dd>
+              <dt>Index Fungorum</dt><dd><a class="inline-link" href="https://www.indexfungorum.org/names/NamesRecord.asp?RecordID=384767" target="_blank" rel="noopener">RecordID 384767</a></dd>
+              <dt>Distribusi</dt><dd>Hampir kosmopolitan di daerah beriklim sedang–tropis: Asia, Amerika, Eropa selatan, Afrika, Australia.</dd>
+              <dt>Native Indonesia</dt><dd>YA tercatat di Sumatra (Pulau Enggano, Retnowati dkk. 2017), Kalimantan Barat (Pantok), Sulawesi Tengah (Lore Lindu).</dd>
+              <dt>GBIF</dt><dd>±16.759 record global (under <em>Phellinus gilvus</em>)</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="note-box"><strong>Catatan taksonomi:</strong> GBIF backbone masih menandai <em>Fuscoporia gilva</em> sebagai sinonim <em>Phellinus gilvus</em> karena belum memperbarui klasifikasi ke pengelompokan Wagner &amp; Fischer 2002. Index Fungorum dan Species Fungorum menerima <em>Fuscoporia gilva</em> sebagai nama berlaku. Familia Hymenochaetaceae juga direvisi secara menyeluruh untuk kawasan Neotropis, termasuk Paraguay, oleh <strong>Maubet dkk. (2020)</strong>, yang merevisi keanggotaan famili ini dan menambahkan beberapa rekaman baru mendukung keabsahan penempatan <em>F. gilva</em> dalam Hymenochaetaceae.</div>
+      </div>
+
+      <!-- 3. CIRI MAKROSKOPIS -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">3</span> Ciri Makroskopis</h3>
+        <p class="section-sub">Deskripsi detail basidiokarp <em>Fuscoporia gilva</em> berdasarkan sumber mikologi kredibel.</p>
+        <div class="char-grid">
+          <div class="char-card"><h4>Bentuk Tubuh Buah</h4><p>Bracket/konk <strong>sessile</strong> (tanpa tangkai), setengah lingkaran hingga bentuk kipas, effuso-reflexed; sering dalam cluster tumpang-tindih. <strong>Perennial</strong> menambah lapisan tabung tiap musim.</p></div>
+          <div class="char-card"><h4>Ukuran</h4><p>Cap <strong>hingga 15 cm lebar</strong>, tebal <strong>1,5–3 cm</strong>; tube layer 1–5 mm per lapisan.</p><p class="unit">15 × 1,5–3 cm</p></div>
+          <div class="char-card"><h4>Warna Permukaan Atas (Pileus)</h4><p>Zona konsentris: tengah <strong>coklat kemerahan gelap hingga chestnut berkarat</strong>, memudar ke <strong>kuning mustard/okre cerah</strong> di margin; tua menjadi coklat kehitaman.</p></div>
+          <div class="char-card"><h4>Warna Permukaan Bawah (Hymenophore)</h4><p><strong>Coklat berkarat, coklat keunguan, atau coklat chestnut</strong> tidak pernah putih; tua menjadi coklat gelap.</p></div>
+          <div class="char-card"><h4>Tekstur &amp; Daging</h4><p>Muda <strong>berbulu halus (velvety) dan kasar</strong>, kemudian licin saat tua. Daging <strong>tough, corky, rigid, woody</strong>; tidak memar/bruising.</p></div>
+          <div class="char-card"><h4>Sistem Hifa</h4><p><strong>DIMITIK</strong> generative hyphae berpigmen/encrusted + skeletal hyphae tebal-dinding. Ciri genus <em>Fuscoporia</em>.</p></div>
+          <div class="char-card"><h4>Pori-pori (Hymenophore)</h4><p>Poroid; <strong>5–8 (–9) pori per mm</strong> sangat halus sehingga permukaan bawah nyaris tampak licin; tabung berlapis-lapis pada perennial.</p></div>
+          <div class="char-card"><h4>Konteks (Daging Tengah)</h4><p><strong>Kuning-kecoklatan cerah hingga coklat oranye/okre</strong>; tough; kadang menunjukkan zoning konsentris tipis saat dipotong; tidak berubah warna di udara.</p></div>
+          <div class="char-card"><h4>Reaksi KOH</h4><p><strong>Merah kemudian hitam</strong> (atau langsung hitam/inky brown) di semua permukaan reaksi khas Hymenochaetaceae.</p></div>
+          <div class="char-card"><h4>Basidiospora</h4><p><strong>4–5 × 3–3,5 µm</strong>; halus, elipsoid/oval, hyaline; spore print putih kekunnigan.</p><p class="unit">4–5 × 3–3,5 µm</p></div>
+          <div class="char-card"><h4>Setae (hymenial)</h4><p><strong>Abundant, tebal-dinding, subulate/conical, sharp, dark brown in KOH</strong> ciri diagnostik famili Hymenochaetaceae.</p></div>
+          <div class="char-card"><h4>Substrat &amp; Habitat</h4><p>Saprob white-rot pada kayu keras mati; kadang parasit heartwood kayu hidup. Inang: <em>Quercus</em>, <em>Ulmus</em>, <em>Fagus</em>, <em>Mangifera</em>, <em>Acacia</em>, <em>Hevea</em> (karet), kelapa sawit, <em>Eucalyptus</em>.</p></div>
+        </div>
+      </div>
+
+      <!-- 4. STRUKTUR INTERAKTIF -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">4</span> Struktur Jamur</h3>
+        <p class="section-sub">Sentuh / klik bagian basidiokarp untuk menampilkan nama dan fungsinya.</p>
+        <div class="struct-wrap">
+          <div class="struct-svg-box">
+            <svg class="struct-svg" viewBox="0 0 480 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram struktur basidiokarp Fuscoporia gilva">
+              <rect x="20" y="270" width="440" height="80" rx="8" fill="#6b4f2a"/>
+              <line x1="40" y1="285" x2="440" y2="285" stroke="#4a3520" stroke-width="1"/>
+              <line x1="40" y1="300" x2="440" y2="300" stroke="#4a3520" stroke-width="1"/>
+              <line x1="40" y1="320" x2="440" y2="320" stroke="#4a3520" stroke-width="1"/>
+              <text x="30" y="345" font-size="10" fill="#fff" opacity="0.7">Substrat kayu keras</text>
+              <g class="struct-part fg-part" data-id="mycelium" data-name="Miselium" data-func="Tubuh vegetatif sebenarnya; menembus kayu, mengsekresi enzim lignolitik & selulolitik (white-rot), menyerap nutrien, melakukan dekomposisi & penyebaran dalam substrat.">
+                <path d="M150 270 Q 160 290 170 310 Q 175 325 180 335 M180 270 Q 190 285 200 305 Q 205 320 210 335 M220 270 Q 230 290 240 315 M260 270 Q 268 290 275 320 M290 270 Q 300 285 310 310 M330 270 Q 340 295 350 330" stroke="#c9b48c" stroke-width="2" fill="none" stroke-linecap="round"/>
+              </g>
+              <g class="struct-part fg-part" data-id="pileus" data-name="Pileus (Permukaan Atas)" data-func="Pelindung luar himenium dari desikasi, hujan, dan cahaya UV; menyediakan permukaan penempelan ke substrat; zona konsentris mencerminkan pertumbuhan musiman perennial.">
+                <path d="M120 270 L120 200 Q 120 165 160 165 L 340 165 Q 380 165 380 200 L 380 270 Z" fill="#8b3a1f" stroke="#5d2510" stroke-width="2"/>
+                <path d="M125 250 Q 250 245 375 250" stroke="#c97843" stroke-width="3" fill="none"/>
+                <path d="M130 235 Q 250 230 370 235" stroke="#a0522d" stroke-width="3" fill="none"/>
+                <path d="M135 220 Q 250 215 365 220" stroke="#7a3e22" stroke-width="3" fill="none"/>
+                <path d="M140 200 Q 250 195 360 200" stroke="#5d2510" stroke-width="3" fill="none"/>
+                <path d="M120 260 Q 250 257 380 260" stroke="#d4a017" stroke-width="4" fill="none"/>
+              </g>
+              <g class="struct-part fg-part" data-id="context" data-name="Konteks (Daging Tengah)" data-func="Jaringan struktural penyokong kekakuan bracket perennial woody; tempat penyimpanan cadangan; memisahkan tube layer dari pileus.">
+                <rect x="125" y="245" width="250" height="15" fill="#c9963f" stroke="#8b6420" stroke-width="1"/>
+              </g>
+              <g class="struct-part fg-part" data-id="tube" data-name="Pori / Tabung Spora (Tube)" data-func="Wadah vertikal tempat basidia tersusun; melindungi basidia & spora yang sedang matang dari gangguan mekanis & kekeringan; mengarahkan pelepasan spora ke bawah.">
+                <rect x="125" y="260" width="250" height="10" fill="#8b6420" stroke="#5d3f10" stroke-width="1"/>
+                <line x1="135" y1="260" x2="135" y2="270" stroke="#4a2f10"/><line x1="150" y1="260" x2="150" y2="270" stroke="#4a2f10"/><line x1="165" y1="260" x2="165" y2="270" stroke="#4a2f10"/><line x1="180" y1="260" x2="180" y2="270" stroke="#4a2f10"/><line x1="195" y1="260" x2="195" y2="270" stroke="#4a2f10"/><line x1="210" y1="260" x2="210" y2="270" stroke="#4a2f10"/><line x1="225" y1="260" x2="225" y2="270" stroke="#4a2f10"/><line x1="240" y1="260" x2="240" y2="270" stroke="#4a2f10"/><line x1="255" y1="260" x2="255" y2="270" stroke="#4a2f10"/><line x1="270" y1="260" x2="270" y2="270" stroke="#4a2f10"/><line x1="285" y1="260" x2="285" y2="270" stroke="#4a2f10"/><line x1="300" y1="260" x2="300" y2="270" stroke="#4a2f10"/><line x1="315" y1="260" x2="315" y2="270" stroke="#4a2f10"/><line x1="330" y1="260" x2="330" y2="270" stroke="#4a2f10"/><line x1="345" y1="260" x2="345" y2="270" stroke="#4a2f10"/><line x1="360" y1="260" x2="360" y2="270" stroke="#4a2f10"/>
+              </g>
+              <g class="struct-part fg-part" data-id="pore" data-name="Hymenophore (Permukaan Pori)" data-func="Permukaan pembawa spora (hymenium) memperluas area reproduktif dibanding permukaan datar; pori halus 5–8/mm memungkinkan pelepasan spora terkontrol.">
+                <line x1="120" y1="270" x2="380" y2="270" stroke="#3a1a08" stroke-width="2"/>
+                <circle cx="135" cy="270" r="1.5" fill="#3a1a08"/><circle cx="150" cy="270" r="1.5" fill="#3a1a08"/><circle cx="165" cy="270" r="1.5" fill="#3a1a08"/><circle cx="180" cy="270" r="1.5" fill="#3a1a08"/><circle cx="195" cy="270" r="1.5" fill="#3a1a08"/><circle cx="210" cy="270" r="1.5" fill="#3a1a08"/><circle cx="225" cy="270" r="1.5" fill="#3a1a08"/><circle cx="240" cy="270" r="1.5" fill="#3a1a08"/><circle cx="255" cy="270" r="1.5" fill="#3a1a08"/><circle cx="270" cy="270" r="1.5" fill="#3a1a08"/><circle cx="285" cy="270" r="1.5" fill="#3a1a08"/><circle cx="300" cy="270" r="1.5" fill="#3a1a08"/><circle cx="315" cy="270" r="1.5" fill="#3a1a08"/><circle cx="330" cy="270" r="1.5" fill="#3a1a08"/><circle cx="345" cy="270" r="1.5" fill="#3a1a08"/><circle cx="360" cy="270" r="1.5" fill="#3a1a08"/>
+              </g>
+              <g class="struct-part fg-part" data-id="attach" data-name="Sambungan Substrat (Attachment)" data-func="Penempelan langsung luas tanpa tangkai ke kayu menjamin stabilitas mekanik bracket perennial terhadap angin/hujan dan kontak langsung miselium-ke-kayu untuk re-kolonisasi.">
+                <rect x="115" y="265" width="270" height="10" fill="#5d3f10" stroke="#3a1a08" stroke-width="1"/>
+              </g>
+              <g class="struct-part fg-part" data-id="setae" data-name="Setae (Hymenial)" data-func="Hifa steril tebal-dinding berduri subulate; diduga fungsi pertahanan mekanis terhadap serangga pemakan spora & penjaga integritas hymenium; ciri diagnostik famili Hymenochaetaceae.">
+                <line x1="220" y1="270" x2="218" y2="262" stroke="#1a0a04" stroke-width="2"/><line x1="245" y1="270" x2="247" y2="262" stroke="#1a0a04" stroke-width="2"/><line x1="290" y1="270" x2="288" y2="262" stroke="#1a0a04" stroke-width="2"/><line x1="320" y1="270" x2="322" y2="262" stroke="#1a0a04" stroke-width="2"/>
+              </g>
+              <g class="struct-part fg-part" data-id="spora" data-name="Basidiospora (Spora)" data-func="Unit reproduksi & dispersal spora hyaline halus 4–5 × 3–3,5 µm yang dilepaskan dari pori untuk kolonisasi substrat kayu baru.">
+                <circle cx="200" cy="285" r="2" fill="#c9b48c"/><circle cx="225" cy="295" r="2" fill="#c9b48c"/><circle cx="250" cy="290" r="2" fill="#c9b48c"/><circle cx="275" cy="300" r="2" fill="#c9b48c"/><circle cx="300" cy="288" r="2" fill="#c9b48c"/>
+              </g>
+              <g class="struct-part fg-part" data-id="hyphae" data-name="Sistem Hifa Dimitik" data-func="Generative hyphae berseptasi berclamp untuk pertumbuhan & reproduksi; skeletal hyphae tebal-dinding tidak bersepta memberi kekuatan mekanik & rigiditas agar bracket perennial tahan lama.">
+                <rect x="395" y="200" width="60" height="60" fill="none" stroke="#8b6f47" stroke-width="1" stroke-dasharray="3,2" rx="4"/>
+                <text x="425" y="195" font-size="9" fill="#5d4a35" text-anchor="middle" font-weight="600">hifa</text>
+                <line x1="405" y1="215" x2="445" y2="215" stroke="#a0522d" stroke-width="2"/><line x1="405" y1="225" x2="445" y2="225" stroke="#5d4a35" stroke-width="3"/><line x1="405" y1="240" x2="445" y2="240" stroke="#a0522d" stroke-width="2"/><line x1="405" y1="250" x2="445" y2="250" stroke="#5d4a35" stroke-width="3"/>
+              </g>
+              <text class="struct-label" x="250" y="155" text-anchor="middle">Pileus</text>
+              <text class="struct-label" x="250" y="240" text-anchor="middle">Konteks</text>
+              <text class="struct-label" x="250" y="258" text-anchor="middle">Tabung/Pori</text>
+              <text class="struct-label" x="100" y="345" fill="#fff" opacity="0.85">Miselium</text>
+            </svg>
+            <div class="struct-list">
+              <button data-id="pileus" data-panel="fg">Pileus</button>
+              <button data-id="context" data-panel="fg">Konteks</button>
+              <button data-id="tube" data-panel="fg">Tabung/Pori</button>
+              <button data-id="pore" data-panel="fg">Hymenophore</button>
+              <button data-id="setae" data-panel="fg">Setae</button>
+              <button data-id="spora" data-panel="fg">Basidiospora</button>
+              <button data-id="hyphae" data-panel="fg">Sistem Hifa</button>
+              <button data-id="mycelium" data-panel="fg">Miselium</button>
+              <button data-id="attach" data-panel="fg">Attachment</button>
+            </div>
+          </div>
+          <div class="struct-info">
+            <h3>Detail Bagian &amp; Fungsi</h3>
+            <p class="hint">← Sentuh bagian berwarna pada diagram atau klik tombol.</p>
+            <div class="struct-detail" id="struct-detail-fg">
+              <div class="part-name">Pileus (Permukaan Atas)</div>
+              <p class="part-func">Pelindung luar himenium dari desikasi, hujan, dan cahaya UV; menyediakan permukaan penempelan ke substrat; zona konsentris mencerminkan pertumbuhan musiman perennial.</p>
+            </div>
+            <p style="font-size:.83rem;color:var(--muted);margin-top:.5rem;"><em>F. gilva</em> adalah bracket sessile tidak memiliki tangkai/stipe. Struktur dimitik (hifa generative + skeletal) memberi kekakuan berkayu yang memungkinkan tubuh buah perennial bertahan beberapa musim.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. KLASIFIKASI & IUCN -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">5</span> Klasifikasi &amp; Status IUCN</h3>
+        <p class="section-sub">Hierarki taksonomi lengkap dari Kingdom hingga Spesies, beserta status konservasi.</p>
+        <div class="class-wrap">
+          <div class="class-table">
+            <table>
+              <thead><tr><th>Takson</th><th>Nama</th></tr></thead>
+              <tbody>
+                <tr><td class="rank">Kingdom</td><td class="name">Fungi</td></tr>
+                <tr><td class="rank">Division / Phylum</td><td class="name">Basidiomycota</td></tr>
+                <tr><td class="rank">Class</td><td class="name">Agaricomycetes</td></tr>
+                <tr><td class="rank">Order</td><td class="name">Hymenochaetales</td></tr>
+                <tr><td class="rank">Family</td><td class="name">Hymenochaetaceae</td></tr>
+                <tr><td class="rank">Genus</td><td class="name"><em>Fuscoporia</em></td></tr>
+                <tr><td class="rank">Species</td><td class="name"><em>Fuscoporia gilva</em> (Schwein.) T. Wagner &amp; M. Fisch.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="iucn-card">
+            <h3>IUCN Red List</h3>
+            <span class="iucn-status iucn-NE">NE Not Evaluated</span>
+            <p><em>Fuscoporia gilva</em> (sin. <em>Phellinus gilvus</em>) <strong>belum dievaluasi</strong> dalam IUCN Red List of Threatened Species maupun dalam Global Fungal Red List Initiative (redlist.info). IUCN baru melampaui 1.000 spesies jamur yang dinilai per April 2025.</p>
+            <p>Karena luasnya distribusi dan banyaknya record GBIF (±16.759), secara praktis spesies ini dianggap aman secara global, namun secara formal status konservasinya adalah <strong>NE</strong>.</p>
+            <div class="source">Sumber: IUCN Red List (iucnredlist.org); Global Fungal Red List Initiative (redlist.info) tidak ditemukan assessment untuk takson ini; cross-link GBIF.</div>
+          </div>
+        </div>
+        <div class="note-box" style="margin-top:1rem;"><strong>Sinonim utama:</strong> <em>Phellinus gilvus</em> (Schwein.) Pat. · <em>Polyporus gilvus</em> (Schw.) Fr. · <em>Fomes gilvus</em> (Schwein.) Speg. · <em>Mucronoporus gilvus</em> (Schwein.) Ellis &amp; Everh. · <em>Hapalopilus gilvus</em> (Schwein.) Murrill.</div>
+      </div>
+
+      <!-- 6. MANFAAT -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">6</span> Fungsi &amp; Manfaat</h3>
+        <p class="section-sub">Peran ekologis, potensi medis, kegunaan tradisional, dan dampak negatif.</p>
+        <div class="benefit-grid">
+          <div class="benefit-card"><div class="icon">♻️</div><h4>Dekomposer Kayu (White-Rot)</h4><p>Memecah <strong>lignin</strong> struktural pada kayu mati dan meninggalkan selulosa berbleaching kunci dalam siklus karbon &amp; nutrien hutan, mengembalikan biomassa kayu mati ke tanah.</p></div>
+          <div class="benefit-card"><div class="icon">🩺</div><h4>Potensi Antikanker</h4><p>Polisakarida dari <em>P. gilvus</em> menghambat melanoma pada model tikus (Bae dkk. 2005). Studi whole-genome (Huo dkk. 2020) mengidentifikasi <strong>phenylpropanoids</strong> sebagai komponen anti-kanker utama.</p></div>
+          <div class="benefit-card"><div class="icon">🧬</div><h4>Antioksidan &amp; Antimikroba</h4><p>Tercatat di ColFungi/Catalogue of Fungi of Colombia sebagai sumber antitumoral, antioksidan, dan antimikroba ("poison for unspecified microbes").</p></div>
+          <div class="benefit-card"><div class="icon">🍵</div><h4>Pengobatan Tradisional Tiongkok</h4><p>Termasuk kelompok jamur "<strong>Sanghuang</strong>" dalam TCM secara historis digunakan untuk <strong>sakit perut (stomachaches) dan kanker</strong>; dikenal sebagai "mulberry Sanghuang".</p></div>
+          <div class="benefit-card"><div class="icon">🌳</div><h4>Interaksi Pohon Inang</h4><p>Kolonisasi luas pada kayu keras (<em>Quercus</em>, <em>Mangifera</em>, dll.); pada pohon hidup menyebabkan <strong>heart rot</strong>. Di Indonesia pada <em>Hevea</em> (karet) &amp; kelapa sawit.</p></div>
+          <div class="benefit-card"><div class="icon">⚠️</div><h4>Dampak Negatif</h4><p>Sebagai patogen: white-rot/heart-rot pada pohon buah ekonomis (mango, apricot, peach, nectarine), black walnut. Di Indonesia dilaporkan <strong>parasit berbahaya pada perkebunan karet</strong> potensi kerugian ekonomi.</p></div>
+        </div>
+        <div class="warning-box" style="margin-top:1rem;"><strong>Edibilitas:</strong> <em>Fuscoporia gilva</em> <strong>inedible</strong> (tidak dapat dimakan) daging berserat keras seperti gabus/kayu, tidak dapat dikunyah/dicerna. Tidak diketahui mengandung toksin, tetapi nilai kuliner nol. Pemanfaatan medis hanya melalui ekstrak/suplemen terolah, bukan konsumsi langsung.</div>
+      </div>
+    </div>
+
+    <!-- ====== PANEL: MACROLEPIOTA PROCERA ====== -->
+    <div class="species-panel" id="panel-mp" role="tabpanel">
+      <div class="sp-header mp reveal">
+        <div class="sp-header-inner">
+          <div class="breadcrumb"><a href="#beranda">Beranda</a> › Spesies › <strong>Macrolepiota procera</strong></div>
+          <h2>Macrolepiota procera</h2>
+          <div class="common">Parasol Mushroom · Snakecap · Lepiota payung besar</div>
+          <div class="auth">(Scop.) Singer (1948) basionym <em>Agaricus procerus</em> Scop. (1772)</div>
+          <p class="lead">Jamur payung besar ikonik dari famili Agaricaceae, dapat mencapai tinggi 40 cm dengan tutup hingga 30 cm. <em>Macrolepiota procera</em> adalah <strong>choice edible</strong> yang sangat populer di Eropa, namun perlu kehati-hatian karena spesies pemirip beracun mematikan.</p>
+        </div>
+      </div>
+
+      <!-- 1. GAMBAR -->
+      <div class="reveal">
+        <h3 class="section-title"><span class="section-num">1</span> Gambar Perbandingan</h3>
+        <p class="section-sub">Tiga jenis dokumentasi visual: foto lapangan, foto referensi mikologi, dan rekonstruksi spesimen herbarium basah.</p>
+        <div class="gallery">
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/ba3a4559f5daf6aa7fd50e00423dfd22/b1a6ab72886e4333-fc/s2048x3072/a8420e644520e8ec5eea5201ad0256b17555bf45.jpg" alt="Macrolepiota procera di padang rumput" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge doc">Dokumentasi</span><h3>Foto Lapangan</h3><p>Basidiokarp dewasa penuh di padang rumput terbuka tutup payung lebar dengan sisik coklat di atas dasar krem, batang tinggi dengan pangkal bulbous. Sumber: Urban Mushrooms.</p></div>
+          </article>
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/e990060792342b6c9f245d34354a0e6c/b1a6ab72886e4333-50/s1280x1920/86262d7e73cf78d2a2b32898f258c962cbd64f1d.jpg" alt="Macrolepiota procera detail stipe dan annulus" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge ref">Referensi</span><h3>Foto Referensi Mikologi</h3><p>Detail batang (stipe) memperlihatkan <strong>pola ular (snakeskin pattern)</strong> dan <strong>cincin ganda (double annulus)</strong> yang dapat bergerak bebas karakter diagnostik kunci spesies. Sumber: Alamy.</p></div>
+          </article>
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/0f14c371ba14c24ba672585cea8285c3/b1a6ab72886e4333-99/s2048x3072/0afd385f96406f834e79691b2a37568018b84b83.jpg" alt="Rekonstruksi spesimen herbarium basah Macrolepiota procera" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge herb">Herbarium Basah</span><h3>Spesimen Awetan Cairan</h3><p>Rekonstruksi tubuh buah utuh diawetkan dalam etanol di toples tinggi metode herbarium basah standar untuk jamur makro Agaricales dengan label katalog museum.</p></div>
+          </article>
+        </div>
+      </div>
+
+      <!-- 2. ASAL & PETA -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">2</span> Asal Penemuan &amp; Persebaran</h3>
+        <p class="section-sub">Referensi nomenklatur: Index Fungorum RecordID 18007. Peta persebaran menggunakan OpenStreetMap.</p>
+        <div class="map-wrap">
+          <div class="map-box" id="map-mp" role="img" aria-label="Peta persebaran Macrolepiota procera"></div>
+          <div class="map-info">
+            <h3>Index Fungorum &amp; Status Indonesia</h3>
+            <span class="native-badge native-no">✗ BELUM TERKONFIRMASI NATIVE INDONESIA</span>
+            <dl>
+              <dt>Nama diterima</dt><dd><em>Macrolepiota procera</em> (Scop.) Singer</dd>
+              <dt>Basionym</dt><dd><em>Agaricus procerus</em> Scop. (1772)</dd>
+              <dt>Pendeskripsi</dt><dd>Giovanni Antonio Scopoli, 1772; recombined oleh Rolf Singer, 1948 (Pap. Mich. Acad. Sci. 32: 141)</dd>
+              <dt>Sanctioning author</dt><dd>Fr. (Elias Magnus Fries)</dd>
+              <dt>Index Fungorum</dt><dd><a class="inline-link" href="http://www.indexfungorum.org/Names/NamesRecord.asp?RecordID=18007" target="_blank" rel="noopener">RecordID 18007</a></dd>
+              <dt>Distribusi global</dt><dd>Wilayah beriklim sedang Eurasia (terutama Eropa, Asia Utara/Timur). ±69.783 record GBIF.</dd>
+              <dt>Asia Tenggara</dt><dd>Hanya 2 record GBIF: Thailand (1) dan Myanmar (1) tanpa koordinat.</dd>
+              <dt>Native Indonesia</dt><dd><strong>TIDAK TERKONFIRMASI</strong> 0 occurrence di GBIF untuk kode negara ID.</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="warning-box"><strong>Catatan keberadaan:</strong> Spesies ini secara ekologis menyukai iklim sedang (temperate). Keberadaannya di Asia Tenggara sangat langka (hanya 2 record TH+MM) dan kemungkinan bukan populasi native melainkan record sporadis. Sebagai pembanding di kawasan Asia, <strong>Cho dkk. (2019)</strong> merekam <em>Macrolepiota</em> baru dan beberapa rekaman baru di Korea, memperlihatkan bahwa distribusi genus ini di Asia lebih banyak di wilayah beriklim sedang Asia Timur daripada tropis. Verifikasi tambahan via herbarium lokal (Bogoriense/LIPI/BRIN) diperlukan sebelum mencantumkan Indonesia sebagai native.</div>
+      </div>
+
+      <!-- 3. CIRI MAKROSKOPIS -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">3</span> Ciri Makroskopis</h3>
+        <p class="section-sub">Deskripsi detail basidiokarp <em>Macrolepiota procera</em> berdasarkan First-Nature, MushroomExpert, dan Monaco Nature Encyclopedia.</p>
+        <div class="char-grid">
+          <div class="char-card"><h4>Pileus (Tutup)</h4><p>Mula-muda <strong>oval/seperti telur</strong> → <strong>campanulate (seperti lonceng)</strong> → <strong>datar seperti payung</strong> saat matang, dengan <strong>umbo lebar tumpul gelap</strong> di pusat.</p></div>
+          <div class="char-card"><h4>Ukuran Pileus</h4><p>Diameter <strong>10–30 (–40) cm</strong>; dasar putih-krem pucat.</p><p class="unit">10–40 cm</p></div>
+          <div class="char-card"><h4>Sisik (Scales) di Pileus</h4><p><strong>Sisik coklat hingga coklat keperangan (chestnut-brown)</strong> yang terbentuk karena cuticle retak saat pileus mengembang; mudah lepas dan menampakkan dasar putih. Disk tengah (umbo) tetap halus.</p></div>
+          <div class="char-card"><h4>Margin Pileus</h4><p>Fibrous-downy, <strong>tidak striate</strong> (tidak bergaris).</p></div>
+          <div class="char-card"><h4>Stipe (Batang)</h4><p>Tinggi <strong>10–40 cm</strong>, diameter 1,5–4 cm. <strong>Langsing, silindris, mengecil ke atas</strong>, berpangkal <strong>bulbous (bengkak)</strong>, fistulous (berongga).</p><p class="unit">10–40 × 1,5–4 cm</p></div>
+          <div class="char-card"><h4>Pola Stipe (Snakeskin)</h4><p><strong>Pola ular (snakeskin pattern)</strong> latar pucat coklat dengan sisik fibrillose coklat tua tersusun melingkar/konsentris. Stipe lebih panjang dari diameter pileus.</p></div>
+          <div class="char-card"><h4>Annulus (Cincin)</h4><p><strong>Lebar, ganda (double-edged), dapat bergerak bebas naik-turun di stipe</strong> karakter diagnostik kunci. Warna dua-tona: putih di atas, coklat di bawah, margin terbelah.</p></div>
+          <div class="char-card"><h4>Lamela (Gills/Insang)</h4><p><strong>Free (bebas dari stipe)</strong>, dihubungkan oleh collarium, <strong>crowded (rapat)</strong>, lebar, dengan lamellulae; warna putih hingga krem, bisa sedikit merah muda pucat saat tua.</p></div>
+          <div class="char-card"><h4>Context (Daging)</h4><p><strong>Putih, tidak berubah warna saat dipotong (non-staining)</strong>, tebal di tengah, agak spons; tekstur padat.</p></div>
+          <div class="char-card"><h4>Bau &amp; Rasa</h4><p>Bau <strong>aroma kacang yang menyenangkan (pleasant nutty smell)</strong>; rasa manis (sweet) digambarkan "pleasant but not very strong".</p></div>
+          <div class="char-card"><h4>Basidiospora</h4><p><strong>12–20 × 8–12 µm</strong>; ellipsoidal, halus, dinding tebal, dengan pori germinal kecil; <strong>dextrinoid</strong> (merah-coklat dengan Melzer). Spore print <strong>putih</strong>.</p><p class="unit">12–20 × 8–12 µm</p></div>
+          <div class="char-card"><h4>Basidium</h4><p><strong>Club-shaped (septongkat)</strong>, hingga ±5–5,5 µm lebar; <strong>tetrasporic (4-spora)</strong>, kadang bisporic.</p></div>
+          <div class="char-card"><h4>Habitat &amp; Musim</h4><p>Saprobik di tanah padang rumput/pasture, tepi jalan, hutan terbuka, kebun, taman, clearings. Tanah well-drained. Musim <strong>panas–gugur (Juli–November di Eropa)</strong>. Membentuk <strong>fairy rings</strong>.</p></div>
+        </div>
+      </div>
+
+      <!-- 4. STRUKTUR INTERAKTIF -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">4</span> Struktur Jamur</h3>
+        <p class="section-sub">Sentuh / klik bagian basidiokarp untuk menampilkan nama dan fungsinya.</p>
+        <div class="struct-wrap">
+          <div class="struct-svg-box">
+            <svg class="struct-svg" viewBox="0 0 480 460" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram struktur basidiokarp Macrolepiota procera">
+              <defs>
+                <linearGradient id="sky-mp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8f6ef"/><stop offset="100%" stop-color="#ece4d2"/></linearGradient>
+                <linearGradient id="soil-mp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8b6f47"/><stop offset="100%" stop-color="#5d4a35"/></linearGradient>
+              </defs>
+              <rect x="0" y="0" width="480" height="360" fill="url(#sky-mp)"/>
+              <rect x="0" y="360" width="480" height="100" fill="url(#soil-mp)"/>
+              <path d="M0 360 L480 360" stroke="#4f6b1a" stroke-width="3"/>
+              <path d="M30 360 L25 350 M60 360 L62 350 M90 360 L86 348 M120 360 L122 352 M150 360 L146 350 M180 360 L182 352 M210 360 L208 350 M270 360 L272 350 M300 360 L296 350 M330 360 L332 352 M360 360 L358 350 M390 360 L392 352 M420 360 L416 350 M450 360 L452 352" stroke="#4f6b1a" stroke-width="1.5"/>
+              <g class="struct-part mp-part" data-id="mycelium" data-name="Mycelium (Miselium bawah tanah)" data-func="Jaringan hifa berpilin di tanah/humus bagian vegetatif utama jamur: menyerap nutrien (dekomposisi bahan organik), dekomposer saprobik, menyimpan cadangan, melakukan anastomosis & reproduksi seksual, dan membentuk basidiokarp saat kondisi memungkinkan.">
+                <path d="M210 370 Q 220 385 215 405 Q 210 420 220 440 M230 370 Q 240 388 235 410 Q 230 425 245 445 M250 370 Q 255 390 250 415 M260 370 Q 270 385 265 410 Q 260 425 275 440 M275 370 Q 285 388 280 415" stroke="#d8c4a0" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <circle cx="218" cy="430" r="2" fill="#d8c4a0"/><circle cx="244" cy="438" r="2" fill="#d8c4a0"/><circle cx="252" cy="420" r="2" fill="#d8c4a0"/><circle cx="278" cy="425" r="2" fill="#d8c4a0"/>
+              </g>
+              <g class="struct-part mp-part" data-id="bulbus" data-name="Bulbus (Pangkal Bengkak)" data-func="Jangkar mekanis di permukaan tanah, menstabilkan basidiokarp tinggi; dapat menyimpan cadangan air/nutrien dan menjadi titik perlekatan dengan miselium bawah tanah.">
+                <ellipse cx="240" cy="365" rx="22" ry="12" fill="#c9b48c" stroke="#8b6f47" stroke-width="1.5"/>
+              </g>
+              <g class="struct-part mp-part" data-id="stipe" data-name="Stipe (Batang)" data-func="Mengangkat pileus + lamela tinggi di atas substrat agar spora dapat dilepaskan ke aliran udara bebas (dispersal jarak jauh); jalur transport air/nutrien dari miselium ke pileus; berongga (fistulous) untuk efisiensi biomassa.">
+                <rect x="233" y="170" width="14" height="195" fill="#e8d9b8" stroke="#8b6f47" stroke-width="1"/>
+                <path d="M233 185 Q 240 188 247 185 M233 200 Q 240 203 247 200 M233 215 Q 240 218 247 215 M233 230 Q 240 233 247 230 M233 245 Q 240 248 247 245 M233 260 Q 240 263 247 260 M233 275 Q 240 278 247 275 M233 290 Q 240 293 247 290 M233 305 Q 240 308 247 305 M233 320 Q 240 323 247 320 M233 335 Q 240 338 247 335 M233 350 Q 240 353 247 350" stroke="#7a4a2a" stroke-width="2" fill="none"/>
+              </g>
+              <g class="struct-part mp-part" data-id="annulus" data-name="Annulus (Cincin Ganda)" data-func="Sisa partial veil (selubung sebagian) yang melindungi lamela muda (tombol/button) dari kontaminan & kekeringan; robek saat pileus terbuka, lalu tersisa sebagai cincin ganda yang dapat bergerak bebas karakter identifikasi kunci.">
+                <ellipse cx="240" cy="195" rx="34" ry="9" fill="#f5f1e8" stroke="#8b6f47" stroke-width="1.5"/>
+                <ellipse cx="240" cy="200" rx="30" ry="6" fill="#c9b48c" stroke="#7a4a2a" stroke-width="1"/>
+              </g>
+              <g class="struct-part mp-part" data-id="pileus" data-name="Pileus (Tutup/Payung)" data-func="Struktur payung yang melindungi permukaan sporulasi (lamela) dari hujan, cahaya berlebih, dan kekeringan; menjaga mikroiklim agar spora matang optimal.">
+                <path d="M100 165 Q 100 95 240 75 Q 380 95 380 165 Q 240 175 100 165 Z" fill="#e8d9b8" stroke="#8b6f47" stroke-width="2"/>
+                <ellipse cx="240" cy="82" rx="14" ry="8" fill="#7a4a2a"/>
+              </g>
+              <g class="struct-part mp-part" data-id="scales" data-name="Sisik (Scales) di Pileus" data-func="Sisa retakan cuticle (veil universal) yang pecah saat pileus mengembang; melindungi dari kelembapan berlebih & herbivora kecil sekaligus menjadi karakter diagnostik; membantu dispersal dengan mengubah kontras warna.">
+                <path d="M130 130 Q 138 122 148 130 Q 140 138 130 130 Z" fill="#7a4a2a"/>
+                <path d="M160 110 Q 170 100 180 110 Q 170 120 160 110 Z" fill="#7a4a2a"/>
+                <path d="M195 95 Q 205 86 215 95 Q 205 104 195 95 Z" fill="#7a4a2a"/>
+                <path d="M275 92 Q 285 84 295 92 Q 285 100 275 92 Z" fill="#7a4a2a"/>
+                <path d="M310 100 Q 320 92 330 100 Q 320 108 310 100 Z" fill="#7a4a2a"/>
+                <path d="M340 120 Q 350 112 360 120 Q 350 128 340 120 Z" fill="#7a4a2a"/>
+                <path d="M150 150 Q 158 142 168 150 Q 158 158 150 150 Z" fill="#7a4a2a"/>
+                <path d="M320 145 Q 328 137 338 145 Q 328 153 320 145 Z" fill="#7a4a2a"/>
+              </g>
+              <g class="struct-part mp-part" data-id="lamela" data-name="Lamela (Gills/Insang)" data-func="Permukaan reproduksi: menampung basidium yang memproduksi basidiospora; struktur free & crowded memaksimalkan luas permukaan & aliran udara untuk dispersal spora.">
+                <line x1="240" y1="170" x2="110" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="135" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="160" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="190" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="215" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="265" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="290" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="320" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="345" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+                <line x1="240" y1="170" x2="370" y2="167" stroke="#f5f1e8" stroke-width="2"/>
+              </g>
+              <g class="struct-part mp-part" data-id="context" data-name="Context (Daging)" data-func="Jaringan hidup pileus/stipe: menyimpan cadangan nutrien & air; tempat enzim & metabolit sekunder (phenolic, terpene, polysaccharide); memberi integritas struktural; di stipe berserat tebal sehingga tidak enak dimakan.">
+                <path d="M110 162 Q 240 155 370 162 L 370 167 Q 240 172 110 167 Z" fill="#f5f1e8" stroke="#c9b48c" stroke-width="0.5"/>
+              </g>
+              <g class="struct-part mp-part" data-id="basidium" data-name="Basidium" data-func="Sel reproduktif khas Basidiomycota berbentuk gada (club-shaped) di permukaan lamela; tempat meiosis → menghasilkan 4 basidiospora haploid pada sterigmata; unit produksi spora.">
+                <rect x="395" y="160" width="60" height="60" fill="none" stroke="#8b6f47" stroke-width="1" stroke-dasharray="3,2" rx="4"/>
+                <text x="425" y="155" font-size="9" fill="#5d4a35" text-anchor="middle" font-weight="600">basidium</text>
+                <path d="M425 215 Q 425 195 423 185 L 427 185 Q 425 195 425 215" fill="#c9b48c" stroke="#7a4a2a" stroke-width="1"/>
+                <line x1="423" y1="187" x2="418" y2="180" stroke="#7a4a2a" stroke-width="1"/>
+                <line x1="427" y1="187" x2="432" y2="180" stroke="#7a4a2a" stroke-width="1"/>
+                <ellipse cx="416" cy="178" rx="2.5" ry="3.5" fill="#8b6f47"/>
+                <ellipse cx="434" cy="178" rx="2.5" ry="3.5" fill="#8b6f47"/>
+              </g>
+              <g class="struct-part mp-part" data-id="spora" data-name="Basidiospora (Spora)" data-func="Unit reproduksi aseksual dispersal spora haploid yang dilepaskan dari basidium, tersebar via angin, berkecambah membentuk hifa haploid baru. Spore print putih.">
+                <circle cx="170" cy="190" r="2" fill="#8b6f47"/><circle cx="200" cy="200" r="2" fill="#8b6f47"/><circle cx="225" cy="195" r="2" fill="#8b6f47"/><circle cx="255" cy="205" r="2" fill="#8b6f47"/><circle cx="285" cy="198" r="2" fill="#8b6f47"/><circle cx="310" cy="195" r="2" fill="#8b6f47"/><circle cx="180" cy="220" r="2" fill="#8b6f47"/><circle cx="300" cy="220" r="2" fill="#8b6f47"/>
+              </g>
+              <text class="struct-label" x="240" y="60" text-anchor="middle">Pileus</text>
+              <text class="struct-label" x="240" y="125" text-anchor="middle" fill="#fff">Sisik</text>
+              <text class="struct-label" x="240" y="225" text-anchor="middle">Annulus</text>
+              <text class="struct-label" x="270" y="290" fill="#5d3f10">Stipe (snakeskin)</text>
+              <text class="struct-label" x="240" y="385" text-anchor="middle" fill="#fff" opacity="0.95">Bulbus</text>
+              <text class="struct-label" x="180" y="420" fill="#fff" opacity="0.85">Miselium</text>
+            </svg>
+            <div class="struct-list">
+              <button data-id="pileus" data-panel="mp">Pileus</button>
+              <button data-id="scales" data-panel="mp">Sisik</button>
+              <button data-id="lamela" data-panel="mp">Lamela</button>
+              <button data-id="annulus" data-panel="mp">Annulus</button>
+              <button data-id="stipe" data-panel="mp">Stipe</button>
+              <button data-id="bulbus" data-panel="mp">Bulbus</button>
+              <button data-id="context" data-panel="mp">Context</button>
+              <button data-id="basidium" data-panel="mp">Basidium</button>
+              <button data-id="spora" data-panel="mp">Basidiospora</button>
+              <button data-id="mycelium" data-panel="mp">Miselium</button>
+            </div>
+          </div>
+          <div class="struct-info">
+            <h3>Detail Bagian &amp; Fungsi</h3>
+            <p class="hint">← Sentuh bagian berwarna pada diagram atau klik tombol.</p>
+            <div class="struct-detail" id="struct-detail-mp">
+              <div class="part-name">Pileus (Tutup/Payung)</div>
+              <p class="part-func">Struktur payung yang melindungi permukaan sporulasi (lamela) dari hujan, cahaya berlebih, dan kekeringan; menjaga mikroiklim agar spora matang optimal.</p>
+            </div>
+            <p style="font-size:.83rem;color:var(--muted);margin-top:.5rem;"><em>M. procera</em> adalah jamur payung klasik dengan cincin ganda bergerak (annulus) sebagai karakter diagnostik kunci. Spora putih, dextrinoid, dengan germ pore membedakannya dari spesies pemirip beracun.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. KLASIFIKASI & IUCN -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">5</span> Klasifikasi &amp; Status IUCN</h3>
+        <p class="section-sub">Hierarki taksonomi lengkap dari Kingdom hingga Spesies, beserta status konservasi.</p>
+        <div class="class-wrap">
+          <div class="class-table">
+            <table>
+              <thead><tr><th>Takson</th><th>Nama</th></tr></thead>
+              <tbody>
+                <tr><td class="rank">Kingdom</td><td class="name">Fungi</td></tr>
+                <tr><td class="rank">Phylum</td><td class="name">Basidiomycota</td></tr>
+                <tr><td class="rank">Subphylum</td><td class="name">Agaricomycotina</td></tr>
+                <tr><td class="rank">Class</td><td class="name">Agaricomycetes</td></tr>
+                <tr><td class="rank">Order</td><td class="name">Agaricales</td></tr>
+                <tr><td class="rank">Family</td><td class="name">Agaricaceae</td></tr>
+                <tr><td class="rank">Genus</td><td class="name"><em>Macrolepiota</em></td></tr>
+                <tr><td class="rank">Species</td><td class="name"><em>Macrolepiota procera</em> (Scop.) Singer</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="iucn-card">
+            <h3>IUCN Red List</h3>
+            <span class="iucn-status iucn-Proposed">Proposed (Global Fungal Red List)</span>
+            <p><em>Macrolepiota procera</em> <strong>tidak memiliki assessment resmi yang dipublikasi</strong> di IUCN Red List of Threatened Species. Hanya terdapat <strong>assessment berstatus "Proposed" (draf)</strong> di Global Fungal Red List Initiative (redlist.info, species_view/287857), diusulkan oleh James Westrip.</p>
+            <p>Specialist Group: <strong>Mushroom, Bracket and Puffball</strong>. Spesies umum dan tersebar luas di wilayah beriklim sedang.</p>
+            <div class="source">Sumber: iucnredlist.org (akses terblokir Cloudflare); redlist.info status "Proposed"; cross-link GBIF (speciesKey 8914748, ACCEPTED).</div>
+          </div>
+        </div>
+        <div class="note-box" style="margin-top:1rem;"><strong>Sinonim utama:</strong> <em>Agaricus procerus</em> Scop. (1772) · <em>Lepiota procera</em> (Scop.) Gray (1821) · <em>Amanita procera</em> (Scop.) Fr. (1836) · <em>Leucocoprinus procerus</em> (Scop.) Pat. · <em>Mastocephalus procerus</em> (Scop.) Kuntze · <em>Lepiotophyllum procerum</em> (Scop.) Locq.</div>
+      </div>
+
+      <!-- 6. MANFAAT -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">6</span> Fungsi &amp; Manfaat</h3>
+        <p class="section-sub">Status edible, peran ekologis, potensi medis, dan peringatan keamanan.</p>
+        <div class="benefit-grid">
+          <div class="benefit-card"><div class="icon">🍽️</div><h4>Choice Edible (Sangat Populer)</h4><p>Salah satu jamur konsumsi paling populer di Eropa dijuluki "<strong>alternative to meat</strong>". Populer di Prancis, Italia, Polandia, Ukraina, Jerman. Pileum dibalut tepung &amp; digoreng seperti cutlet/schnitzel.</p></div>
+          <div class="benefit-card"><div class="icon">🍳</div><h4>Cara Konsumsi</h4><p><strong>Hanya pileus (tutup)</strong> yang dimakan; stipe sangat berserat, keras, berongga, tidak enak biasanya dibuang atau dikeringkan jadi bubuk seasoning. <strong>Dimasak dulu</strong> konsumsi mentah dapat menyebabkan gangguan cerna.</p></div>
+          <div class="benefit-card"><div class="icon">♻️</div><h4>Saprobik Tanah (Dekomposer)</h4><p>Dekomposer tanah mengurai bahan organik (serasah, humus, rumput mati) → siklus nutrien (C, N) kembali ke tanah. Membentuk <strong>fairy rings</strong> di padang rumput. Sumber makanan invertebrata &amp; mamalia.</p></div>
+          <div class="benefit-card"><div class="icon">🧬</div><h4>Antikanker &amp; Antiproliferatif</h4><p>Polisakarida <strong>Mp-CPS</strong> antiproliferatif pada kolorektal: HT-29 (IC₅₀ 15 µg/mL), LS180, Caco-2 selektif tinggi. <strong>Lepiotaprocerins A–L</strong> (12 triterpena lanostan) sitotoksik; <em>Lepiotaprocerin I</em> juga antituberkulosis.</p></div>
+          <div class="benefit-card"><div class="icon">💊</div><h4>Anti-inflamasi &amp; Antioksidan</h4><p>Mp-CPS menghambat <strong>COX-1 74%</strong> (lebih kuat dari aspirin 40%), COX-2 39%, LOX 43%. Antioksidan: TEAC 102 µM Trolox/g, ORAC 358 µM Trolox/g. β-glukan ±10,5 g/100 g dw.</p></div>
+          <div class="benefit-card"><div class="icon">🛡️</div><h4>Antimikroba &amp; Prebiotik</h4><p>Ekstrak metanol menghambat <em>B. cereus</em>, <em>B. subtilis</em>, <em>P. mirabilis</em>; antijamur vs <em>Aspergillus</em>, <em>Candida</em>. Polisakarida menstimulasi <em>Lactobacillus acidophilus</em> (+18,88%) &amp; <em>L. rhamnosus</em> (+27,9%) prebiotik.</p></div>
+        </div>
+        <div class="note-box" style="margin-top:1rem;"><strong>Kandungan logam &amp; keamanan konsumsi:</strong> <strong>Franková dkk. (2021)</strong> mengukur kandungan logam <strong>perak (Ag), aluminium (Al), dan seng (Zn)</strong> pada <em>Macrolepiota procera</em> liar yang dapat dimakan, menunjukkan akumulasi logam yang perlu menjadi pertimbangan keamanan bila jamur dipanen dari habitat yang tercemar. Sebagai jamur konsumsi populer, panen sebaiknya dari lokasi bersih dari polutan.</div>
+        <div class="danger-box" style="margin-top:1rem;">
+          <strong>⚠️ PERINGATAN KEAMANAN Spesies Pemirip Beracun:</strong>
+          <ol style="margin-top:.5rem;margin-bottom:0;padding-left:1.2rem;">
+            <li><strong>Chlorophyllum molybdites</strong> ("false parasol"/"vomiter") penyebab terbanyak keracunan jamur tahunan di Amerika Utara. <strong>Pembeda: spore print HIJAU PUCAT, lamela hijau pucat, TIDAK ada pola ular di stipe.</strong></li>
+            <li><strong>Lepiota spp. kecil</strong> (mis. <em>L. brunneoincarnata</em>) jauh lebih kecil, <strong>mengandung amatoksin, mematikan</strong>. Aturan praktis: <strong>jangan konsumsi Lepiota/Macrolepiota berukuran &lt; 7 cm</strong>.</li>
+            <li><strong>Chlorophyllum rhacodes / C. olivieri</strong> (shaggy parasol) lebih kecil, tanpa pola ular, daging berubah coklat saat dipotong.</li>
+            <li><strong>Amanita muda (button)</strong> putih, bisa mematikan (<em>A. phalloides</em>, <em>A. virosa</em>). Beda: Amanita punya sisik/volva putih di pangkal.</li>
+          </ol>
+          <p style="margin-top:.5rem;margin-bottom:0;"><strong>Hanya panen spesimen dewasa yang sudah membuka pileus &amp; menunjukkan cincin ganda bergerak + pola ular.</strong> Konsumsi hanya spesimen yang telah diidentifikasi dengan pasti oleh ahli.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====== PANEL: AGROCYBE RETIGERA ====== -->
+    <div class="species-panel" id="panel-ar" role="tabpanel">
+      <div class="sp-header ar reveal">
+        <div class="sp-header-inner">
+          <div class="breadcrumb"><a href="#beranda">Beranda</a> › Spesies › <strong>Agrocybe retigera</strong></div>
+          <h2>Agrocybe retigera</h2>
+          <div class="common">Reticulate Agrocybe · Jamur rumput berkap jala</div>
+          <div class="auth">(Speg.) Singer (1951) basionym <em>Naucoria retigera</em> Speg. (1922)</div>
+          <p class="lead">Jamur kecil saprobik dari famili Strophariaceae dengan tutup berkerut-jala khas (retikulat yang memberinya nama spesifik <em>retigera</em>). Dideskripsikan dari <strong>Paraguay</strong> oleh Spegazzini pada 1922, distribusinya meluas ke daerah tropis/subtropis global.</p>
+        </div>
+      </div>
+
+      <!-- 1. GAMBAR -->
+      <div class="reveal">
+        <h3 class="section-title"><span class="section-num">1</span> Gambar Perbandingan</h3>
+        <p class="section-sub">Tiga jenis dokumentasi visual: foto lapangan, foto referensi mikologi, dan rekonstruksi spesimen herbarium basah.</p>
+        <div class="gallery">
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/6a4502e6feb4a8d2519bc146cf411ffd/b1a6ab72886e4333-8a/s2048x3072/e298790e3eab4e2fa70cdd88e5ca8a5d8a380079.jpg" alt="Agrocybe retigera dokumentasi di rumput" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge doc">Dokumentasi</span><h3>Foto Lapangan</h3><p>Basidiokarp kecil di rumput/lapangan tutup coklat kotor kecil dengan permukaan retikulat berkerut-jala khas yang memberi nama <em>retigera</em>. Sumber: MushroomExpert.com (spesimen North Carolina).</p></div>
+          </article>
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/73af024b98368a522d75db0e385216d8/b1a6ab72886e4333-ea/s1280x1920/cd42275ffaea91bd32d74926f318175afc69d220.jpg" alt="Agrocybe retigera detail gills dan stipe" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge ref">Referensi</span><h3>Foto Referensi Mikologi</h3><p>Detail lamela (gills) dan stipe insang <strong>narrowly adnate</strong> berwarna coklat saat matang, stipe langsing dengan pangkal sedikit membengkak dan <strong>tanpa annulus/cortina</strong> (ciri pembeda kunci). Sumber: MykoWeb.</p></div>
+          </article>
+          <article class="gallery-card">
+            <div class="gallery-img-wrap"><img src="https://64.media.tumblr.com/aa1dd14c1a3114d2fbb5113e9167b462/b1a6ab72886e4333-cb/s2048x3072/80e1b82195fd4dc3e138e9d761b2e71b10baa347.jpg" alt="Rekonstruksi spesimen herbarium basah Agrocybe retigera" loading="lazy"></div>
+            <div class="gallery-body"><span class="badge herb">Herbarium Basah</span><h3>Spesimen Awetan Cairan</h3><p>Rekonstruksi tubuh buah kecil diawetkan dalam etanol di vial kaca kecil dengan label katalog museum ukuran wadah disesuaikan dengan basidiokarp kecil spesies ini.</p></div>
+          </article>
+        </div>
+      </div>
+
+      <!-- 2. ASAL & PETA -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">2</span> Asal Penemuan &amp; Persebaran</h3>
+        <p class="section-sub">Referensi nomenklatur: Index Fungorum RecordID 292342. Peta persebaran menggunakan OpenStreetMap.</p>
+        <div class="map-wrap">
+          <div class="map-box" id="map-ar" role="img" aria-label="Peta persebaran Agrocybe retigera"></div>
+          <div class="map-info">
+            <h3>Index Fungorum &amp; Status Indonesia</h3>
+            <span class="native-badge native-maybe">? BELUM TERCATAT KEMUNGKINAN HADIR</span>
+            <dl>
+              <dt>Nama diterima</dt><dd><em>Agrocybe retigera</em> (Speg.) Singer</dd>
+              <dt>Basionym</dt><dd><em>Naucoria retigera</em> Speg. (1922)</dd>
+              <dt>Pendeskripsi</dt><dd>Carlo (Carlos) Spegazzini, 1922 koleksi tipe dari <strong>Paraguay</strong>; recombined ke <em>Agrocybe</em> oleh Rolf Singer, 1951 (Lilloa 22: 493).</dd>
+              <dt>Index Fungorum</dt><dd><a class="inline-link" href="http://www.indexfungorum.org/names/NamesRecord.asp?RecordID=292342" target="_blank" rel="noopener">RecordID 292342</a></dd>
+              <dt>Distribusi global</dt><dd>Pusat di Amerika (USA 140, Meksiko 55, Brazil 50, Puerto Rico 32, Kolombia 30); Australia 112; Asia tropis (Malaysia 2, Singapura 1, Thailand 1, China 5, India 2). Total ±480 record GBIF.</dd>
+              <dt>Type locality</dt><dd>Paraguay (Amerika Selatan, 1922) BUKAN Indonesia.</dd>
+              <dt>Native Indonesia</dt><dd><strong>TIDAK TERKONFIRMASI</strong> 0 occurrence GBIF untuk kode negara ID. Namun karena distribusi di Malaysia, Singapura, Thailand (negara tetangga biogeografis), <strong>sangat mungkin hadir</strong> sebagai saprob rumput tropis.</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="note-box"><strong>Klarifikasi asumsi:</strong> Spesies ini <strong>tidak</strong> dideskripsikan dari Indonesia dan bukan jamur kolonial Belanda-Indonesia. Ini adalah spesies Amerika Selatan (Paraguay, Spegazzini 1922) yang distribusinya meluas ke tropis global. Posisi edukatif: <em>"Belum tercatat dari Indonesia, tetapi kemungkinan hadir mengingat distribusinya di Asia Tenggara tetangga."</em> Hal ini didukung oleh banyaknya rekaman baru fungi dari kawasan Asia yang terus dipublikasikan, antara lain dalam kompilasi <strong>Luanghan dkk. (2026)</strong> yang merangkum 50 rekaman &amp; koleksi baru fungi (AJOM 201–250) termasuk dari kawasan tropis Asia.</div>
+      </div>
+
+      <!-- 3. CIRI MAKROSKOPIS -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">3</span> Ciri Makroskopis</h3>
+        <p class="section-sub">Deskripsi detail basidiokarp <em>Agrocybe retigera</em> berdasarkan MushroomExpert (Kuo) dan Cortez &amp; Silveira (2005).</p>
+        <div class="char-grid">
+          <div class="char-card"><h4>Pileus (Tutup)</h4><p>Mula-muda <strong>konveks</strong>, lalu <strong>broadly convex hingga nyaris datar</strong>, kadang dengan <strong>umbo central</strong> lebar.</p></div>
+          <div class="char-card"><h4>Ukuran Pileus</h4><p>Diameter <strong>1–4 cm</strong> (17–44 mm); kecil dibanding Agaricales lain.</p><p class="unit">1–4 cm</p></div>
+          <div class="char-card"><h4>Warna Pileus</h4><p><strong>Keputihan hingga kekuningan-kotor (dirty yellowish)</strong>, lebih pekat di tengah; umumnya <strong>cream hingga pale-brown</strong>.</p></div>
+          <div class="char-card"><h4>Tekstur Pileus (Ciri Kunci)</h4><p><strong>Kering, gundul (bald)</strong>; <strong>finely wrinkled and pocketed near the margin atau hampir overall</strong> inilah ciri yang memberi nama <em>retigera</em> (retikulat/seperti jaring). <strong>Tidak higrofanus</strong>; margin tidak berurat.</p></div>
+          <div class="char-card"><h4>Stipe (Batang)</h4><p><strong>4–6 cm panjang × 3–5 mm tebal</strong>; equal (sama lebar) di atas <strong>base yang membengkak (swollen base)</strong>; <strong>berongga (hollow)</strong> saat dewasa. Warna putih hingga kecoklatan; gundul.</p><p class="unit">4–6 × 0,3–0,5 cm</p></div>
+          <div class="char-card"><h4>Annulus / Cortina</h4><p><strong>TIDAK ADA</strong> ciri pembeda kunci dari <em>Agrocybe dura</em> dan <em>A. praecox</em> yang memiliki annulus fragile. <em>A. retigera</em> benar-benar tanpa selubung sebagian.</p></div>
+          <div class="char-card"><h4>Miselium Basal Putih</h4><p><strong>White basal mycelium</strong> di pangkal stipe jaringan hifa putih mencolok pada permukaan tanah di sekitar base.</p></div>
+          <div class="char-card"><h4>Lamela (Gills)</h4><p><strong>Narrowly attached to stem (adnate-narrowed)</strong>; close atau nearly distant; <strong>short-gills frequent</strong>; warna <strong>putih muda → kecoklatan → coklat</strong> saat matang.</p></div>
+          <div class="char-card"><h4>Basidiospora</h4><p><strong>12–15 × 7–9 µm</strong>; ellipsoid dengan satu ujung sedikit rata membentuk <strong>pore ±1 µm</strong>; halus (smooth), thick-walled; <strong>dull yellow-brown in KOH, brown in Melzer's</strong>.</p><p class="unit">12–15 × 7–9 µm</p></div>
+          <div class="char-card"><h4>Basidium</h4><p><strong>35–38 × 7–9 µm</strong>; subclavate; <strong>4-sterigmate</strong> (4 spora per basidium).</p></div>
+          <div class="char-card"><h4>Cystidia</h4><p><strong>Cheilocystidia</strong> 30–45 × 7,5–22,5 µm, utriform to sphaeropedunculate; <strong>Pleurocystidia</strong> 30–40 × 15–20 µm; halus, thin-walled, hyaline in KOH. <strong>Tidak ada chrysocystidia</strong>.</p></div>
+          <div class="char-card"><h4>Reaksi Kimia (KOH)</h4><p><strong>KOH pada permukaan tutup NEGATIF</strong> pembeda kunci dari <em>Agrocybe pediades</em> (yang tutupnya menjadi merah dengan KOH).</p></div>
+          <div class="char-card"><h4>Context, Bau, Habitat</h4><p>Daging putih, tidak berubah saat dipotong. Bau &amp; rasa <strong>tidak khas (not distinctive)</strong>. Saprobik di <strong>rumput (lawns, meadows, fields)</strong>, area berpasir, garden, park. Sepanjang tahun, paling sering <strong>musim panas</strong>.</p></div>
+        </div>
+      </div>
+
+      <!-- 4. STRUKTUR INTERAKTIF -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">4</span> Struktur Jamur</h3>
+        <p class="section-sub">Sentuh / klik bagian basidiokarp untuk menampilkan nama dan fungsinya.</p>
+        <div class="struct-wrap">
+          <div class="struct-svg-box">
+            <svg class="struct-svg" viewBox="0 0 480 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram struktur basidiokarp Agrocybe retigera">
+              <defs>
+                <linearGradient id="sky-ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f8f6ef"/><stop offset="100%" stop-color="#ece4d2"/></linearGradient>
+                <linearGradient id="soil-ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8b6f47"/><stop offset="100%" stop-color="#5d4a35"/></linearGradient>
+              </defs>
+              <rect x="0" y="0" width="480" height="280" fill="url(#sky-ar)"/>
+              <rect x="0" y="280" width="480" height="100" fill="url(#soil-ar)"/>
+              <path d="M0 280 L480 280" stroke="#4f6b1a" stroke-width="3"/>
+              <path d="M30 280 L25 270 M60 280 L62 270 M90 280 L86 268 M120 280 L122 272 M150 280 L146 270 M180 280 L182 272 M210 280 L208 270 M270 280 L272 270 M300 280 L296 270 M330 280 L332 272 M360 280 L358 270 M390 280 L392 272 M420 280 L416 270 M450 280 L452 272" stroke="#4f6b1a" stroke-width="1.5"/>
+              <g class="struct-part ar-part" data-id="mycelium" data-name="Mycelium (termasuk white basal mycelium)" data-func="Tubuh vegetatif sebenarnya jaringan hifa di dalam substrat (tanah/rumput/kompos) yang mengsekresi enzim dekomposisi, menyerap nutrien, melakukan dekomposisi saprobik bahan organik, dan menyimpan cadangan untuk membentuk basidiokarp baru. White basal mycelium di pangkal adalah hifa putih mencolok pada permukaan tanah.">
+                <path d="M225 285 Q 232 300 228 320 Q 225 335 232 355 M240 285 Q 248 300 245 325 Q 242 340 250 360 M255 285 Q 262 300 258 320 Q 255 335 263 355" stroke="#f5f1e8" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <circle cx="232" cy="345" r="2" fill="#f5f1e8"/><circle cx="250" cy="350" r="2" fill="#f5f1e8"/><circle cx="258" cy="338" r="2" fill="#f5f1e8"/>
+              </g>
+              <g class="struct-part ar-part" data-id="basal" data-name="White Basal Mycelium" data-func="Jaringan hifa putih mencolok yang menutupi pangkal stipe di permukaan tanah; titik kontak miselium bawah tanah dengan basidiokarp, menyalurkan nutrien & air dari substrat ke tubuh buah.">
+                <ellipse cx="240" cy="282" rx="18" ry="4" fill="#f5f1e8" stroke="#c9b48c" stroke-width="0.5"/>
+              </g>
+              <g class="struct-part ar-part" data-id="base" data-name="Pangkal Bengkak (Swollen Base)" data-func="Pangkal stipe yang membengkak titik perlekatan dan jangkar mekanis basidiokarp ke substrat; tempat transisi antara stipe dan miselium basal.">
+                <ellipse cx="240" cy="275" rx="9" ry="7" fill="#e8d9b8" stroke="#8b6f47" stroke-width="1"/>
+              </g>
+              <g class="struct-part ar-part" data-id="stipe" data-name="Stipe (Batang)" data-func="Mengangkat pileus + lamela di atas substrat agar spora lepas ke aliran udara (dispersal jarak jauh); menyalurkan air/nutrien antara miselium basal dan tubuh buah; di A. retigera menjadi hollow saat dewasa (efisiensi biomassa).">
+                <rect x="236" y="170" width="8" height="105" fill="#e8d9b8" stroke="#8b6f47" stroke-width="1"/>
+              </g>
+              <g class="struct-part ar-part" data-id="pileus" data-name="Pileus (Tutup)" data-func="Menyangga dan melindungi permukaan hymenium (lamela) di bawahnya; payung yang menjaga spora tetap kering dan menyebar optimal dengan tetesan spora mengikuti gravitasi.">
+                <path d="M180 170 Q 180 130 240 120 Q 300 130 300 170 Q 240 178 180 170 Z" fill="#d8c08a" stroke="#8b6f47" stroke-width="1.5"/>
+                <ellipse cx="240" cy="124" rx="6" ry="3" fill="#8b6f47"/>
+              </g>
+              <g class="struct-part ar-part" data-id="cuticle" data-name="Cuticle / Pileipellis (Permukaan Retikulat)" data-func="Lapisan terluar sel-sel hymeniform (clavate-pyriform) yang melindungi dari kekeringan, predator, dan radiasi UV; pola kerut/pocketing khas retigera membantu manajemen mikrohidrologi permukaan (menahan kelembapan, mengatur penguapan).">
+                <path d="M195 155 L 285 155 M200 145 L 280 145 M205 135 L 275 135 M210 128 L 270 128" stroke="#7a4a2a" stroke-width="0.7" fill="none"/>
+                <path d="M210 158 L 215 128 M230 160 L 235 124 M255 160 L 250 124 M275 158 L 270 128" stroke="#7a4a2a" stroke-width="0.7" fill="none"/>
+              </g>
+              <g class="struct-part ar-part" data-id="lamela" data-name="Lamela (Gills/Insang)" data-func="Permukaan reproduksi: menampung hymenium yang padat berisi basidium; memperluas area permukaan untuk produksi dan pelepasan spora secara maksimal secara vertikal. Narrowly adnate ke stipe.">
+                <line x1="240" y1="170" x2="195" y2="172" stroke="#c9963f" stroke-width="1.5"/>
+                <line x1="240" y1="170" x2="210" y2="172" stroke="#c9963f" stroke-width="1.5"/>
+                <line x1="240" y1="170" x2="225" y2="172" stroke="#c9963f" stroke-width="1.5"/>
+                <line x1="240" y1="170" x2="255" y2="172" stroke="#c9963f" stroke-width="1.5"/>
+                <line x1="240" y1="170" x2="270" y2="172" stroke="#c9963f" stroke-width="1.5"/>
+                <line x1="240" y1="170" x2="285" y2="172" stroke="#c9963f" stroke-width="1.5"/>
+              </g>
+              <g class="struct-part ar-part" data-id="context" data-name="Context (Daging/Trama)" data-func="Jaringan hidup stipe hingga pileus; menyimpan air dan cadangan nutrien untuk perkembangan dan pematangan spora; memberi integritas mekanis basidiokarp.">
+                <path d="M185 168 Q 240 162 295 168 L 295 172 Q 240 176 185 172 Z" fill="#f5f1e8" stroke="#c9b48c" stroke-width="0.5"/>
+              </g>
+              <g class="struct-part ar-part" data-id="cystidia" data-name="Cystidia (Cheilo- &amp; Pleurocystidia)" data-func="Sel sterile bersisir di tepi dan sisi lamela; berfungsi menjaga jarak antar lamela agar tidak menempel, mengatur kelembapan mikrokapiler, dan diduga sebagai pelindung mekanik/kimiawi terhadap serangga penggigit lamela.">
+                <line x1="195" y1="172" x2="194" y2="178" stroke="#5d3f10"/><line x1="210" y1="172" x2="209" y2="178" stroke="#5d3f10"/><line x1="225" y1="172" x2="224" y2="178" stroke="#5d3f10"/><line x1="255" y1="172" x2="256" y2="178" stroke="#5d3f10"/><line x1="270" y1="172" x2="271" y2="178" stroke="#5d3f10"/><line x1="285" y1="172" x2="286" y2="178" stroke="#5d3f10"/>
+              </g>
+              <g class="struct-part ar-part" data-id="basidium" data-name="Basidium" data-func="Sel reproduksi berbentuk gada (subclavate, 35–38 × 7–9 µm, 4-sterigmate) tempat meiosis dan pembentukan 4 basidiospora eksternal; pabrik spora khas Basidiomycota.">
+                <rect x="395" y="125" width="65" height="55" fill="none" stroke="#8b6f47" stroke-width="1" stroke-dasharray="3,2" rx="4"/>
+                <text x="427" y="120" font-size="9" fill="#5d4a35" text-anchor="middle" font-weight="600">basidium</text>
+                <path d="M427 173 Q 427 155 425 145 L 429 145 Q 427 155 427 173" fill="#c9b48c" stroke="#7a4a2a" stroke-width="1"/>
+                <line x1="425" y1="147" x2="421" y2="140" stroke="#7a4a2a" stroke-width="1"/>
+                <line x1="429" y1="147" x2="433" y2="140" stroke="#7a4a2a" stroke-width="1"/>
+                <ellipse cx="419" cy="138" rx="2.5" ry="3.5" fill="#a0522d"/>
+                <ellipse cx="435" cy="138" rx="2.5" ry="3.5" fill="#a0522d"/>
+              </g>
+              <g class="struct-part ar-part" data-id="spora" data-name="Basidiospora (Spora)" data-func="Unit penyebaran dan reproduksi spora berdinding tebal, ellipsoid berpori (12–15 × 7–9 µm, coklat) yang dilepas dan berkecambah membentuk miselium baru; unit benih jamur.">
+                <ellipse cx="200" cy="195" rx="2.5" ry="3.5" fill="#a0522d"/><ellipse cx="220" cy="205" rx="2.5" ry="3.5" fill="#a0522d"/><ellipse cx="245" cy="200" rx="2.5" ry="3.5" fill="#a0522d"/><ellipse cx="265" cy="208" rx="2.5" ry="3.5" fill="#a0522d"/><ellipse cx="285" cy="198" rx="2.5" ry="3.5" fill="#a0522d"/><ellipse cx="225" cy="225" rx="2.5" ry="3.5" fill="#a0522d"/><ellipse cx="270" cy="220" rx="2.5" ry="3.5" fill="#a0522d"/>
+              </g>
+              <text class="struct-label" x="240" y="112" text-anchor="middle">Pileus</text>
+              <text class="struct-label" x="240" y="142" text-anchor="middle" fill="#5d3f10" font-size="9">Cuticle retikulat</text>
+              <text class="struct-label" x="240" y="230" text-anchor="middle" fill="#5d3f10">Stipe (tanpa annulus)</text>
+              <text class="struct-label" x="240" y="268" text-anchor="middle" fill="#5d3f10" font-size="9">Pangkal bengkak</text>
+              <text class="struct-label" x="180" y="345" fill="#fff" opacity="0.85">Miselium putih</text>
+            </svg>
+            <div class="struct-list">
+              <button data-id="pileus" data-panel="ar">Pileus</button>
+              <button data-id="cuticle" data-panel="ar">Cuticle Retikulat</button>
+              <button data-id="lamela" data-panel="ar">Lamela</button>
+              <button data-id="stipe" data-panel="ar">Stipe</button>
+              <button data-id="base" data-panel="ar">Pangkal Bengkak</button>
+              <button data-id="basal" data-panel="ar">Miselium Basal</button>
+              <button data-id="context" data-panel="ar">Context</button>
+              <button data-id="basidium" data-panel="ar">Basidium</button>
+              <button data-id="cystidia" data-panel="ar">Cystidia</button>
+              <button data-id="spora" data-panel="ar">Basidiospora</button>
+              <button data-id="mycelium" data-panel="ar">Miselium</button>
+            </div>
+          </div>
+          <div class="struct-info">
+            <h3>Detail Bagian &amp; Fungsi</h3>
+            <p class="hint">← Sentuh bagian berwarna pada diagram atau klik tombol.</p>
+            <div class="struct-detail" id="struct-detail-ar">
+              <div class="part-name">Pileus (Tutup)</div>
+              <p class="part-func">Menyangga dan melindungi permukaan hymenium (lamela) di bawahnya; payung yang menjaga spora tetap kering dan menyebar optimal dengan tetesan spora mengikuti gravitasi.</p>
+            </div>
+            <p style="font-size:.83rem;color:var(--muted);margin-top:.5rem;"><em>A. retigera</em> berbeda dari kerabat genusnya karena <strong>tidak memiliki annulus/cortina</strong> kombinasi tutup retikulat kecil + tanpa cincin adalah ciri diagnostik kunci. Reaksi KOH negatif pada tutup membedakannya dari <em>A. pediades</em>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. KLASIFIKASI & IUCN -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">5</span> Klasifikasi &amp; Status IUCN</h3>
+        <p class="section-sub">Hierarki taksonomi lengkap dari Kingdom hingga Spesies, beserta status konservasi.</p>
+        <div class="class-wrap">
+          <div class="class-table">
+            <table>
+              <thead><tr><th>Takson</th><th>Nama</th></tr></thead>
+              <tbody>
+                <tr><td class="rank">Kingdom</td><td class="name">Fungi</td></tr>
+                <tr><td class="rank">Phylum</td><td class="name">Basidiomycota</td></tr>
+                <tr><td class="rank">Subphylum</td><td class="name">Agaricomycotina</td></tr>
+                <tr><td class="rank">Class</td><td class="name">Agaricomycetes</td></tr>
+                <tr><td class="rank">Subclass</td><td class="name">Agaricomycetidae</td></tr>
+                <tr><td class="rank">Order</td><td class="name">Agaricales</td></tr>
+                <tr><td class="rank">Family</td><td class="name">Strophariaceae <span style="font-style:normal;font-size:.8em;color:var(--muted);">(Agrocybaceae per Index Fungorum)</span></td></tr>
+                <tr><td class="rank">Genus</td><td class="name"><em>Agrocybe</em></td></tr>
+                <tr><td class="rank">Species</td><td class="name"><em>Agrocybe retigera</em> (Speg.) Singer</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="iucn-card">
+            <h3>IUCN Red List</h3>
+            <span class="iucn-status iucn-NE">NE Not Evaluated</span>
+            <p><em>Agrocybe retigera</em> berstatus <strong>NE (Not Evaluated / Belum Dievaluasi)</strong> diverifikasi via cross-link GBIF-IUCN (kode NE dikembalikan langsung oleh API GBIF untuk taxon ini).</p>
+            <p>IUCN Red List baru mencapai ±1.300 spesies jamur yang dinilai per Maret 2025. Sebagian besar fungi termasuk <em>A. retigera</em> belum pernah dievaluasi. Untuk website edukatif, kategori formal yang benar adalah <strong>NE</strong>, bukan LC atau DD.</p>
+            <div class="source">Sumber: GBIF API (taxonKey 3344404) cross-link IUCN Red List Code = "NE"; iucnredlist.org (akses terblokir Cloudflare). Distribusi ±480 record global, 0 dari Indonesia.</div>
+          </div>
+        </div>
+        <div class="note-box" style="margin-top:1rem;"><strong>Catatan ketidakstabilan taksonomi:</strong> Family genus <em>Agrocybe</em> masih diperdebatkan secara molekuler. Index Fungorum mendaftar <strong>Agrocybaceae</strong>, GBIF backbone &amp; revisi Niveiro &amp; Albertó (2020) menggunakan <strong>Strophariaceae</strong>, dan Cortez &amp; Silveira (2005) menggunakan <strong>Bolbitiaceae</strong>. Konsensus modern (GBIF + revisi 2020) = <strong>Strophariaceae</strong>. Basionym: <em>Naucoria retigera</em> Speg. 1922.</div>
+      </div>
+
+      <!-- 6. MANFAAT -->
+      <div class="reveal" style="margin-top:3rem">
+        <h3 class="section-title"><span class="section-num">6</span> Fungsi &amp; Manfaat</h3>
+        <p class="section-sub">Peran ekologis, status edibilitas, dan potensi medis (perlu diingat: penelitian berikut pada spesies <em>Agrocybe</em> terdekat, BUKAN langsung pada <em>A. retigera</em>).</p>
+        <div class="benefit-grid">
+          <div class="benefit-card"><div class="icon">♻️</div><h4>Saprobik Tanah (Dekomposer)</h4><p>Dekomposer bahan organik di rumput/lapangan/tanah subur/kompos mengurai serasah rumput dan sisa bahan organik. Berperan dalam <strong>siklus nutrien</strong> (C, N, P) dan rantai makanan tanah. <strong>Bukan dekomposer kayu primer</strong>.</p></div>
+          <div class="benefit-card"><div class="icon">🌍</div><h4>Distribusi Tropis Global</h4><p>Sebagai saprob rumput tropis/subtropis kosmopolitan, spesies ini berperan dalam ekosistem padang rumput tropis termasuk Asia Tenggara, meski belum terkoleksi formal dari Indonesia. Pelengkap jaring dekomposer bersama bakteri tanah.</p></div>
+          <div class="benefit-card"><div class="icon">🧬</div><h4>Potensi Antitumor (genus)</h4><p>Polisakarida dari genus <em>Agrocybe</em>: <strong>AG-AL</strong> (α-D-glucan dari <em>A. cylindracea</em>); <strong>AAP</strong> dari <em>A. aegerita</em> menghambat sarkoma S180 dan melawan leukopenia akibat siklofosfamid; ACP &amp; SACP-80 menghambat sel kanker lambung &amp; kolorektal.</p></div>
+          <div class="benefit-card"><div class="icon">🛡️</div><h4>Lektin AAL Antitumor (genus)</h4><p>Lektin <strong>AAL</strong> dari <em>A. aegerita</em>: antitumor kuat (SGC-7901, SW480, HeLa, BGC-823); mekanisme via reseptor Mincle → pathway Card9/NF-κB; juga <strong>anti-metastasis kanker payudara</strong>.</p></div>
+          <div class="benefit-card"><div class="icon">💊</div><h4>Antimikroba &amp; Antioksidan (genus)</h4><p><strong>Demethylincisterol A3</strong> (anti <em>S. epidermidis</em>, <em>B. cereus</em>); <strong>illudin I, agrocybolacton, pasteurestins A–C</strong>; 8-hydroxy-2,4,6-octatriynamide (anti <em>Xanthomonas oryzae</em>). Polisakarida <em>A. aegerita</em> scavenger DPPH/OH antioksidan.</p></div>
+          <div class="benefit-card"><div class="icon">⚠️</div><h4>Edibilitas Tidak Terdokumentasi</h4><p><strong>Tidak ada data edibility spesifik untuk <em>A. retigera</em></strong> MushroomExpert tidak memberi info edibility. <strong>Jangan diklaim edible atau dikonsumsi</strong>. Sebagai perbandingan: <em>A. cylindracea</em>/<em>A. aegerita</em> (Pioppino) dibudidayakan komersial; <em>A. praecox</em> "not recommended" (pahit, lembek).</p></div>
+        </div>
+        <div class="warning-box" style="margin-top:1rem;"><strong>Catatan ilmiah penting:</strong> Seluruh klaim potensi medis di atas berasal dari penelitian pada spesies <em>Agrocybe</em> terdekat (<em>A. cylindracea</em>, <em>A. aegerita</em>, <em>A. praecox</em>, <em>A. salicacola</em>) <strong>BUKAN langsung pada <em>A. retigera</em></strong>. Implikasinya bersifat <em>potensial/hipotetis</em> untuk <em>A. retigera</em> dan perlu penelitian lanjutan. Tidak boleh dijadikan dasar konsumsi atau pengobatan sendiri.</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ GROUP IDENTITY ============ -->
+<section class="group-section" id="kelompok">
+  <div class="container">
+    <h2 class="section-title reveal"><span class="section-num">★</span> Identitas Kelompok</h2>
+    <p class="section-sub reveal d1">Mahasiswa S1 Program Studi Biologi, Fakultas MIPA, Universitas Negeri Surabaya (UNESA).</p>
+    <div class="members-grid">
+      <div class="member-card reveal"><div class="member-avatar">A</div><div class="member-info"><div class="name">Aqifa Natalia Putri</div><div class="nim">NIM 24030244052</div></div></div>
+      <div class="member-card reveal d1"><div class="member-avatar">A</div><div class="member-info"><div class="name">Alifia Salwa Widiantie</div><div class="nim">NIM 24030244060</div></div></div>
+      <div class="member-card reveal d2"><div class="member-avatar">Y</div><div class="member-info"><div class="name">Yusan Arifika Isnaini</div><div class="nim">NIM 24030244072</div></div></div>
+      <div class="member-card reveal d3"><div class="member-avatar">A</div><div class="member-info"><div class="name">Afriela Khoirunisa Arabela</div><div class="nim">NIM 24030244073</div></div></div>
+      <div class="member-card reveal d4"><div class="member-avatar">T</div><div class="member-info"><div class="name">Teddy Indra Prasetya</div><div class="nim">NIM 24030244132</div></div></div>
+    </div>
+    <div class="note-box reveal" style="margin-top:1.25rem;">
+      <strong>Afiliasi:</strong> Program Studi Sarjana (S1) Biologi, Fakultas Matematika dan Ilmu Pengetahuan Alam, Universitas Negeri Surabaya. Proyek tugas mata kuliah Mikologi/Lentera Taksonomi.
+    </div>
+  </div>
+</section>
+
+<!-- ============ DAFTAR PUSTAKA / REFERENCES (APA 7th) ============ -->
+<section class="refs-section" id="pustaka">
+  <div class="container">
+    <h2 class="section-title reveal"><span class="section-num">¶</span> Daftar Pustaka</h2>
+
+    <ol class="refs-list reveal d3">
+      <li>
+        <span class="entry">
+          Cho, H. J., Lee, H., Park, M. S., Kim, C., Wisitrassameewong, K., Lupala, A., Park, K. H., Kim, M. J., Fong, J. J., &amp; Lim, Y. W. (2019). <em>Macrolepiota</em> in Korea: New records and a new species. <em>Mycobiology</em>, <em>47</em>(4), 368–377. https://doi.org/10.1080/12298093.2019.1663122
+          <span class="refs-cite">utama</span>
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Franková, H., Jančo, I., &amp; Čeryová, N. (2021). The content of silver, aluminum, and zinc in wild edible mushroom <em>Macrolepiota procera</em>. <em>Potravinarstvo Slovak Journal of Food Sciences</em>, <em>15</em>, 758–767. https://doi.org/10.5219/1673
+          <span class="refs-cite">utama</span> 
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Luanghan, T., Rathnayaka, A. R., Armand, A., Walker, A., Tennakoon, D. S., Gomdola, D., Gonkhom, D., Bundhun, D., Ren, G., Gui, H., Aumentado, H. D. R., Su, H., Shen, H., Bera, I., Senanayake, I. C., Promputtha, I., Ma, J., Liu, J., Zhang, J.-Y., … Hyde, K. D. (2026). AJOM new records and collections of fungi: 201–250. <em>Asian Journal of Mycology</em>, <em>9</em>(1), 20–184. https://doi.org/10.5943/ajom/9/1/2
+          <span class="refs-cite">utama</span>
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Maubet, Y., Campi, M., &amp; Robledo, G. (2020). Hymenochaetaceae from Paraguay: Revision of the family and new records. <em>Current Research in Environmental &amp; Applied Mycology (Journal of Fungal Biology)</em>, <em>10</em>(1), 242–261. https://doi.org/10.5943/cream/10/1/24
+          <span class="refs-cite">utama</span>
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Bae, J. S., Park, K. S., Lee, M. H., Song, K. S., Yoo, H. S., &amp; Park, K. H. (2005). Polysaccharide from <em>Phellinus gilvus</em> inhibits melanoma growth in mice. <em>The Journal of Microbiology</em>, <em>43</em>(2), 165–171. 
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Cortez, V. G., &amp; Silveira, R. M. B. (2005). The agaric genus <em>Agrocybe</em> in Rio Grande do Sul State, Brazil. <em>Hoehnea</em>, <em>32</em>(3), 431–448. 
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          GBIF Secretariat. (2025). <em>GBIF Backbone Taxonomy</em>. Global Biodiversity Information Facility. https://www.gbif.org data distribusi &amp; rekaman keberadaan spesies (cross-link taksonomi).
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Index Fungorum Partnership. (2025). <em>Index Fungorum</em> [Database daring]. http://www.indexfungorum.org referensi nomenklatur taksonomi (RecordID 384767, 18007, 292342).
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          IUCN. (2025). <em>The IUCN Red List of Threatened Species</em>. Version 2025-1. International Union for Conservation of Nature. https://www.iucnredlist.org status konservasi (NE / Proposed).
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Kuo, M. (2025). <em>Agrocybe retigera</em>. MushroomExpert.Com. https://www.mushroomexpert.com/agrocybe_retigera.html deskripsi makroskopis &amp; reaksi KOH <em>A. retigera</em>.
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Phillips, R. (2025). <em>Macrolepiota procera</em> Parasol Mushroom. First Nature. https://www.first-nature.com/fungi/macrolepiota-procera.php deskripsi ciri makroskopis <em>M. procera</em>.
+        </span>
+      </li>
+      <li>
+        <span class="entry">
+          Wagner, T., &amp; Fischer, M. (2002). Towards a natural classification of the worldwide taxa <em>Phellinus s.l.</em> and <em>Inonotus s.l.</em>, and a key (Basidiomycota, Hymenochaetales). <em>Mycological Research</em>, <em>106</em>(9), 1043–1055. https://doi.org/10.1017/S0953756202006460
+        </span>
+      </li>
+    </ol>
+
+    <div class="refs-legend reveal d4">
+      <span>Penulis &amp; tahun dalam tanda kurung → (Penulis dkk., Tahun)</span>
+      <span>Jurnal &amp; volume dicetak miring</span>
+      <span>DOI / URL sebagai tautan langsung</span>
+      <span>Nama genus &amp; spesies selalu miring</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CONTACT ============ -->
+<section class="contact-section" id="kontak">
+  <div class="container">
+    <h2 class="section-title reveal"><span class="section-num">@</span> Hubungi Kami</h2>
+    <p class="section-sub reveal d1">Setiap spesies pada laman ini juga merujuk ke kontak kelompok di bagian bawah.</p>
+    <div class="contact-wrap">
+      <div class="contact-info reveal">
+        <h3>Informasi Kelompok</h3>
+        <div class="members-grid">
+          <div class="member-card"><div class="member-avatar">A</div><div class="member-info"><div class="name">Aqifa Natalia Putri</div><div class="nim">24030244052</div></div></div>
+          <div class="member-card"><div class="member-avatar">A</div><div class="member-info"><div class="name">Alifia Salwa Widiantie</div><div class="nim">24030244060</div></div></div>
+          <div class="member-card"><div class="member-avatar">Y</div><div class="member-info"><div class="name">Yusan Arifika Isnaini</div><div class="nim">24030244072</div></div></div>
+          <div class="member-card"><div class="member-avatar">A</div><div class="member-info"><div class="name">Afriela Khoirunisa Arabela</div><div class="nim">24030244073</div></div></div>
+          <div class="member-card"><div class="member-avatar">T</div><div class="member-info"><div class="name">Teddy Indra Prasetya</div><div class="nim">24030244132</div></div></div>
+        </div>
+        <div class="field" style="margin-top:.75rem;"><span class="lbl">Proyek</span><span>Eksplorasi &amp; Klasifikasi Jamur Basidiomycota</span></div>
+        <div class="field"><span class="lbl">Prodi</span><span>S1 Biologi, FMIPA, Universitas Negeri Surabaya</span></div>
+        <div class="field"><span class="lbl">Kampus</span><span>UNESA Ketintang, Surabaya, Jawa Timur, Indonesia</span></div>
+        <div class="field"><span class="lbl">Email</span><span> 24030244132@mhs.unesa.ac.id </span></div>
+        <div class="field"><span class="lbl">WhatsApp</span><span><a class="wa-link" href="https://wa.me/6285895676458" target="_blank" rel="noopener">0858-9567-6458</a></span></div>
+        <a class="btn btn-wa" href="https://wa.me/6285895676458?text=Halo%20Kelompok 6%20Mikologi%2C%20saya%20ingin%20bertanya%20mengenai%20Eksplorasi%20Jamur%20Basidiomycota." target="_blank" rel="noopener">💬 Chat via WhatsApp</a>
+        <p>Untuk pertanyaan terkait materi, koreksi identifikasi, atau kolaborasi penelitian lanjutan, silakan hubungi perwakilan kelompok melalui formulir di samping atau langsung via kontak di atas.</p>
+      </div>
+      <form class="contact-form reveal d2" id="contactform">
+        <h3>Kirim Pesan</h3>
+        <label for="nama">Nama</label>
+        <input type="text" id="nama" name="nama" placeholder="Nama Anda" required>
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="email@contoh.com" required>
+        <label for="subjek">Subjek</label>
+        <input type="text" id="subjek" name="subjek" placeholder="Topik pertanyaan" required>
+        <label for="pesan">Pesan</label>
+        <textarea id="pesan" name="pesan" placeholder="Tuliskan pertanyaan atau komentar Anda..." required></textarea>
+        <button type="submit" class="btn btn-primary">Kirim Pesan ✉️</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div>
+      <h4>Eksplorasi Jamur Basidiomycota</h4>
+      <p>Proyek tugas mikologi yang mendokumentasikan tiga spesies jamur Basidiomycota dari sudut pandang taksonomi, ekologi, dan pemanfaatan dalam satu laman interaktif.</p>
+    </div>
+    <div>
+      <h4>Navigasi</h4>
+      <ul>
+        <li><a href="#beranda">Beranda</a></li>
+        <li><a href="#spesies">Tiga Spesies</a></li>
+        <li><a href="#kelompok">Identitas Kelompok</a></li>
+        <li><a href="#pustaka">Daftar Pustaka</a></li>
+        <li><a href="#kontak">Hubungi Kami</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Sumber Data</h4>
+      <ul>
+        <li><a href="https://www.indexfungorum.org" target="_blank" rel="noopener">Index Fungorum</a></li>
+        <li><a href="https://www.gbif.org" target="_blank" rel="noopener">GBIF</a></li>
+        <li><a href="https://www.iucnredlist.org" target="_blank" rel="noopener">IUCN Red List</a></li>
+        <li><a href="https://www.openstreetmap.org" target="_blank" rel="noopener">OpenStreetMap</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Kelompok</h4>
+      <p>S1 Biologi, FMIPA<br>Universitas Negeri Surabaya<br>Surabaya, Jawa Timur</p>
+      <p style="margin-top:.5rem;"><a href="#kontak">Hubungi kelompok →</a></p>
+    </div>
+  </div>
+  <div class="footer-bottom">© 2026 Kelompok Mikologi S1 Biologi Unesa · Konten edukatif · Gambar dokumentasi &amp; referensi dari sumber terbuka (GBIF, MushroomExpert, dll.), gambar herbarium basah dibuat untuk simulasi.</div>
+</footer>
+
+<button class="float-contact" id="floatcontact" aria-label="Hubungi kelompok">💬</button>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ============================================================
+   PRELOADER
+============================================================ */
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const pl = document.getElementById('preloader');
+    if (pl) pl.classList.add('hide');
+  }, 400);
+});
+
+/* ============================================================
+   PROGRESS BAR + TOPBAR SCROLL STATE
+============================================================ */
+const progress = document.getElementById('progress');
+const topbar = document.getElementById('topbar');
+function onScroll() {
+  const st = window.scrollY || document.documentElement.scrollTop;
+  const docH = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = (docH > 0 ? (st / docH) * 100 : 0) + '%';
+  topbar.classList.toggle('scrolled', st > 30);
+}
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+
+/* ============================================================
+   MOBILE NAV TOGGLE
+============================================================ */
+const navToggle = document.getElementById('navtoggle');
+const navLinks = document.getElementById('navlinks');
+navToggle.addEventListener('click', () => {
+  const open = navLinks.classList.toggle('open');
+  navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  navToggle.textContent = open ? '✕' : '☰';
+});
+navLinks.querySelectorAll('a').forEach(a => {
+  a.addEventListener('click', () => {
+    navLinks.classList.remove('open');
+    navToggle.setAttribute('aria-expanded', 'false');
+    navToggle.textContent = '☰';
+  });
+});
+
+/* ============================================================
+   ACTIVE NAV ON SCROLL (scroll-spy)
+============================================================ */
+const navTargets = ['beranda', 'spesies', 'kelompok', 'pustaka', 'kontak'];
+const navAnchors = Array.from(navLinks.querySelectorAll('a'));
+const spyObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const id = e.target.id;
+      navAnchors.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + id));
+    }
+  });
+}, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+navTargets.forEach(id => {
+  const el = document.getElementById(id);
+  if (el) spyObserver.observe(el);
+});
+
+/* ============================================================
+   REVEAL ON SCROLL + COUNTERS
+============================================================ */
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('in');
+      // counters
+      e.target.querySelectorAll('[data-count]').forEach(el => {
+        if (el.dataset.done) return;
+        el.dataset.done = '1';
+        const target = parseInt(el.dataset.count, 10);
+        const dur = 1100;
+        const start = performance.now();
+        const tick = (now) => {
+          const p = Math.min((now - start) / dur, 1);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = Math.round(target * eased);
+          if (p < 1) requestAnimationFrame(tick);
+          else el.textContent = target;
+        };
+        requestAnimationFrame(tick);
+      });
+      revealObserver.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+/* ============================================================
+   SPORES CANVAS (floating particles)
+============================================================ */
+(function sporesCanvas() {
+  const canvas = document.getElementById('spores');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W, H, particles = [];
+  const COLORS = ['rgba(212,160,23,', 'rgba(201,120,67,', 'rgba(245,241,232,', 'rgba(45,122,45,'];
+  function resize() {
+    W = canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+    H = canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+  }
+  function spawn(n) {
+    particles = [];
+    for (let i = 0; i < n; i++) {
+      particles.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: (Math.random() * 2.4 + 0.6) * window.devicePixelRatio,
+        vy: -(Math.random() * 0.4 + 0.15) * window.devicePixelRatio,
+        vx: (Math.random() - 0.5) * 0.25 * window.devicePixelRatio,
+        a: Math.random() * 0.6 + 0.2,
+        c: COLORS[Math.floor(Math.random() * COLORS.length)],
+        tw: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    particles.forEach(p => {
+      p.y += p.vy;
+      p.x += p.vx + Math.sin(p.tw) * 0.3;
+      p.tw += 0.01;
+      if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
+      if (p.x < -10) p.x = W + 10;
+      if (p.x > W + 10) p.x = -10;
+      const flick = 0.7 + 0.3 * Math.sin(p.tw * 2);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.c + (p.a * flick).toFixed(2) + ')';
+      ctx.shadowBlur = p.r * 3;
+      ctx.shadowColor = p.c + '0.6)';
+      ctx.fill();
+    });
+    ctx.shadowBlur = 0;
+    if (!reduceMotion) requestAnimationFrame(draw);
+  }
+  resize();
+  spawn(Math.min(70, Math.floor(W * H / 40000)));
+  window.addEventListener('resize', () => { resize(); spawn(Math.min(70, Math.floor(W * H / 40000))); });
+  if (reduceMotion) { draw(); } else { draw(); }
+})();
+
+/* ============================================================
+   SPECIES TABS
+============================================================ */
+const tabs = document.querySelectorAll('.species-tab');
+const panels = document.querySelectorAll('.species-panel');
+const mapsInitialized = { fg: false, mp: false, ar: false };
+function activateSpecies(key) {
+  tabs.forEach(t => {
+    const on = t.dataset.species === key;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  panels.forEach(p => p.classList.toggle('active', p.id === 'panel-' + key));
+  // (re)fit map when panel becomes visible
+  const mapKey = key;
+  setTimeout(() => {
+    if (mapsInitialized[mapKey] && window['map_' + mapKey]) {
+      window['map_' + mapKey].invalidateSize();
+    }
+  }, 60);
+}
+tabs.forEach(t => t.addEventListener('click', () => activateSpecies(t.dataset.species)));
+
+/* ============================================================
+   LEAFLET MAPS (lazy on first activation)
+============================================================ */
+function markerIcon(color) {
+  return L.divIcon({
+    className: '',
+    html: '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:' + color + ';border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,0.5);"></span>',
+    iconSize: [14, 14], iconAnchor: [7, 7]
+  });
+}
+function buildMap(key, center, zoom, sites) {
+  const el = document.getElementById('map-' + key);
+  if (!el || mapsInitialized[key]) return;
+  const map = L.map('map-' + key, { scrollWheelZoom: false }).setView(center, zoom);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 18
+  }).addTo(map);
+  sites.forEach(s => {
+    L.marker([s.lat, s.lon], { icon: markerIcon(s.color) }).addTo(map)
+      .bindPopup('<strong>' + s.name + '</strong><br><em>' + s.sp + '</em><br>' + s.desc + '<br><span style="color:' + s.color + ';font-weight:600;">● ' + s.label + '</span>');
+  });
+  window['map_' + key] = map;
+  mapsInitialized[key] = true;
+}
+const MAP_DATA = {
+  fg: {
+    center: [-2.5, 118], zoom: 3,
+    sites: [
+      { lat:-5.40, lon:102.30, name:'Sumatra Pulau Enggano', desc:'New record untuk Sumatra (Retnowati dkk. 2017)', color:'#2d7a2d', label:'Native Indonesia', sp:'Fuscoporia gilva' },
+      { lat:-0.30, lon:111.50, name:'Kalimantan Barat (Pantok)', desc:'Ditemukan pada perkebunan sawit/karet', color:'#2d7a2d', label:'Native Indonesia', sp:'Fuscoporia gilva' },
+      { lat:-1.50, lon:120.20, name:'Sulawesi Tengah Lore Lindu', desc:'Phellinus gilvus var. licnoides', color:'#2d7a2d', label:'Native Indonesia', sp:'Fuscoporia gilva' },
+      { lat:35.68, lon:139.76, name:'Jepang Tokyo', desc:'Distribusi Asia Timur', color:'#a0522d', label:'Distribusi global', sp:'Fuscoporia gilva' },
+      { lat:31.55, lon:74.34, name:'Pakistan Lahore', desc:'Distribusi Asia Selatan', color:'#a0522d', label:'Distribusi global', sp:'Fuscoporia gilva' },
+      { lat:4.71, lon:-74.07, name:'Kolombia Bogotá', desc:'Distribusi Amerika Selatan', color:'#a0522d', label:'Distribusi global', sp:'Fuscoporia gilva' },
+      { lat:-26.27, lon:28.13, name:'Afrika Selatan Gauteng', desc:'Distribusi Afrika', color:'#a0522d', label:'Distribusi global', sp:'Fuscoporia gilva' },
+      { lat:-33.87, lon:151.21, name:'Australia Sydney', desc:'Pada Eucalyptus', color:'#a0522d', label:'Distribusi global', sp:'Fuscoporia gilva' }
+    ]
+  },
+  mp: {
+    center: [35, 25], zoom: 2,
+    sites: [
+      { lat:52.0, lon:5.0, name:'Belanda/Belgia', desc:'Pusat distribusi Eropa (±25.335 record NL)', color:'#2d7a2d', label:'Pusat distribusi Eropa', sp:'Macrolepiota procera' },
+      { lat:51.5, lon:10.5, name:'Jerman', desc:'Distribusi Eropa Tengah', color:'#2d7a2d', label:'Pusat distribusi Eropa', sp:'Macrolepiota procera' },
+      { lat:55.0, lon:-3.0, name:'Inggris (UK)', desc:'±7.403 record GB', color:'#2d7a2d', label:'Pusat distribusi Eropa', sp:'Macrolepiota procera' },
+      { lat:60.0, lon:18.0, name:'Swedia', desc:'±4.635 record SE', color:'#2d7a2d', label:'Pusat distribusi Eropa', sp:'Macrolepiota procera' },
+      { lat:35.7, lon:139.7, name:'Jepang Honshu', desc:'Distribusi Asia Timur (132 record JP)', color:'#a0522d', label:'Distribusi Asia', sp:'Macrolepiota procera' },
+      { lat:37.5, lon:127.0, name:'Korea', desc:'Distribusi Asia Timur (175 record KR)', color:'#a0522d', label:'Distribusi Asia', sp:'Macrolepiota procera' },
+      { lat:25.6, lon:121.1, name:'Taiwan', desc:'Record Asia terdekat', color:'#a0522d', label:'Distribusi Asia', sp:'Macrolepiota procera' },
+      { lat:41.3, lon:36.2, name:'Turki Laut Hitam', desc:'Distribusi Asia Barat (38 record TR)', color:'#a0522d', label:'Distribusi Asia', sp:'Macrolepiota procera' },
+      { lat:25.7, lon:94.1, name:'India Timur Laut Nagaland', desc:'New generic record (NE India) BUKAN Indonesia', color:'#a0522d', label:'Distribusi Asia', sp:'Macrolepiota procera' },
+      { lat:13.75, lon:100.5, name:'Thailand', desc:'Record Asia Tenggara (1 GBIF, 2003)', color:'#d4a017', label:'Record sporadis Asia Tenggara', sp:'Macrolepiota procera' },
+      { lat:19.7, lon:96.0, name:'Myanmar', desc:'Record Asia Tenggara (1 GBIF, 1976)', color:'#d4a017', label:'Record sporadis Asia Tenggara', sp:'Macrolepiota procera' },
+      { lat:-2.5, lon:118.0, name:'INDONESIA', desc:'BELUM TERKONFIRMASI 0 occurrence GBIF. Perlu verifikasi herbarium Bogoriense/LIPI.', color:'#c0392b', label:'Belum terkonfirmasi', sp:'Macrolepiota procera' }
+    ]
+  },
+  ar: {
+    center: [10, -20], zoom: 2,
+    sites: [
+      { lat:-25.0, lon:-57.0, name:'Paraguay', desc:'TYPE LOCALITY Spegazzini 1922 (1 GBIF)', color:'#7a3e22', label:'Type locality', sp:'Agrocybe retigera' },
+      { lat:30.0, lon:-82.0, name:'USA (Southeast)', desc:'Pusat distribusi Amerika Utara (140 record)', color:'#2d7a2d', label:'Pusat distribusi Amerika', sp:'Agrocybe retigera' },
+      { lat:23.0, lon:-102.0, name:'Meksiko', desc:'55 record GBIF', color:'#2d7a2d', label:'Pusat distribusi Amerika', sp:'Agrocybe retigera' },
+      { lat:-30.0, lon:-51.0, name:'Brazil Rio Grande do Sul', desc:'First BR record (Cortez & Silveira 2005), 50 record', color:'#2d7a2d', label:'Pusat distribusi Amerika', sp:'Agrocybe retigera' },
+      { lat:4.5, lon:-74.0, name:'Kolombia', desc:'30 record GBIF', color:'#2d7a2d', label:'Pusat distribusi Amerika', sp:'Agrocybe retigera' },
+      { lat:-33.0, lon:151.0, name:'Australia Sydney', desc:'112 record (terbanyak di luar Amerika)', color:'#a0522d', label:'Distribusi global', sp:'Agrocybe retigera' },
+      { lat:3.0, lon:101.5, name:'Malaysia Selangor', desc:'Record Asia Tenggara terdekat dengan Indonesia (2023)', color:'#d4a017', label:'Asia Tenggara (tetangga)', sp:'Agrocybe retigera' },
+      { lat:1.35, lon:103.82, name:'Singapura', desc:'Record Asia Tenggara (2018)', color:'#d4a017', label:'Asia Tenggara (tetangga)', sp:'Agrocybe retigera' },
+      { lat:13.75, lon:100.5, name:'Thailand', desc:'Record Asia Tenggara (2020)', color:'#d4a017', label:'Asia Tenggara (tetangga)', sp:'Agrocybe retigera' },
+      { lat:-2.5, lon:118.0, name:'INDONESIA', desc:'BELUM TERCATAT (0 GBIF). Kemungkinan hadir mengingat distribusi di Malaysia/SG/Thailand perlu verifikasi koleksi.', color:'#c0392b', label:'Belum tercatat', sp:'Agrocybe retigera' }
+    ]
+  }
+};
+// Lazy init: build fg map immediately (active panel); build others when tab clicked.
+// `activateSpecies` is a function declaration (hoisted) so the tab click closures
+// already resolve to whichever function the name currently points to.
+buildMap('fg', MAP_DATA.fg.center, MAP_DATA.fg.zoom, MAP_DATA.fg.sites);
+activateSpecies = function(key) {
+  const orig = activateSpecies._orig;
+  if (orig) orig(key);
+  if (!mapsInitialized[key] && MAP_DATA[key]) {
+    buildMap(key, MAP_DATA[key].center, MAP_DATA[key].zoom, MAP_DATA[key].sites);
+  }
+};
+activateSpecies._orig = (function(key) {
+  tabs.forEach(t => {
+    const on = t.dataset.species === key;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  panels.forEach(p => p.classList.toggle('active', p.id === 'panel-' + key));
+  setTimeout(() => {
+    if (mapsInitialized[key] && window['map_' + key]) window['map_' + key].invalidateSize();
+  }, 60);
+});
+
+/* ============================================================
+   STRUCTURE INTERACTIVITY (per panel)
+============================================================ */
+function setupStructure(panelKey, partClass, detailId) {
+  const panel = document.getElementById('panel-' + panelKey);
+  if (!panel) return;
+  const parts = panel.querySelectorAll('.' + partClass);
+  const detailEl = document.getElementById(detailId);
+  const listBtns = panel.querySelectorAll('.struct-list button[data-panel="' + panelKey + '"]');
+  function showPart(id) {
+    parts.forEach(p => p.classList.toggle('active', p.dataset.id === id));
+    listBtns.forEach(b => b.classList.toggle('active', b.dataset.id === id));
+    const p = panel.querySelector('.' + partClass + '[data-id="' + id + '"]');
+    if (p && detailEl) {
+      detailEl.querySelector('.part-name').textContent = p.dataset.name;
+      detailEl.querySelector('.part-func').textContent = p.dataset.func;
+    }
+  }
+  parts.forEach(p => {
+    p.addEventListener('click', () => showPart(p.dataset.id));
+    p.addEventListener('mouseenter', () => showPart(p.dataset.id));
+    p.addEventListener('touchstart', () => showPart(p.dataset.id), { passive: true });
+  });
+  listBtns.forEach(b => b.addEventListener('click', () => showPart(b.dataset.id)));
+  showPart('pileus');
+}
+setupStructure('fg', 'fg-part', 'struct-detail-fg');
+setupStructure('mp', 'mp-part', 'struct-detail-mp');
+setupStructure('ar', 'ar-part', 'struct-detail-ar');
+
+/* ============================================================
+   CONTACT FORM (demo)
+============================================================ */
+const contactForm = document.getElementById('contactform');
+if (contactForm) {
+  contactForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const btn = contactForm.querySelector('button[type="submit"]');
+    const orig = btn.textContent;
+    btn.textContent = 'Terkirim ✓ Terima kasih!';
+    btn.style.background = 'linear-gradient(135deg,#2d7a2d,#1f5a1f)';
+    setTimeout(() => {
+      contactForm.reset();
+      btn.textContent = orig;
+      btn.style.background = '';
+    }, 2200);
+  });
+}
+
+/* ============================================================
+   FLOATING CONTACT BUTTON
+============================================================ */
+const floatBtn = document.getElementById('floatcontact');
+if (floatBtn) {
+  floatBtn.addEventListener('click', () => {
+    document.getElementById('kontak').scrollIntoView({ behavior: 'smooth' });
+  });
+}
+
+/* ============================================================
+   SMOOTH SCROLL FOR ALL ANCHOR LINKS
+============================================================ */
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', (e) => {
+    const id = a.getAttribute('href');
+    if (id.length > 1) {
+      const el = document.querySelector(id);
+      if (el) {
+        e.preventDefault();
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>
